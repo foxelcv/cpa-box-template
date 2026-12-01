@@ -41,7 +41,7 @@ case "${1:-setup}" in
     [ -n "$CF_HOSTNAME" ] || { echo "set CF_HOSTNAME in box.env" >&2; exit 1; }
     for _ in $(seq 1 "${CF_CERT_WAIT:-300}"); do [ -s "$CERT" ] && break; sleep 1; done
     [ -s "$CERT" ] || { echo "no Cloudflare cert yet: run '$0 login' and approve the URL" >&2; exit 1; }
-    id=$(cfd tunnel list -o json -n "$CF_TUNNEL" 2>/dev/null | jq -r --arg n "$CF_TUNNEL" '[.[] | select(.name==$n and (.deleted_at==null or .deleted_at=="0001-01-01T00:00:00Z"))][0].id // empty')
+    id=$(cfd tunnel list -o json -n "$CF_TUNNEL" 2>/dev/null | jq -r --arg n "$CF_TUNNEL" '[(. // [])[] | select(.name==$n and (.deleted_at==null or .deleted_at=="0001-01-01T00:00:00Z"))][0].id // empty')
     if [ -z "$id" ]; then
       tmp="$CPA_DIR/cloudflared/.new.json"
       cfd tunnel create --credentials-file "$tmp" "$CF_TUNNEL" >/dev/null || { echo "tunnel create failed" >&2; exit 1; }
