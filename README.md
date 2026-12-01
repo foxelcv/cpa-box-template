@@ -1,0 +1,72 @@
+# cpa-box-template
+
+在 Grok Bot 的电脑（或任何带 sudo 的 Debian/Ubuntu）上一键部署 CLIProxyAPI（CPA），部署方式和作者自己的机器一致。
+English summary below.
+
+## 包含什么
+
+| 组件 | 来源 | 默认 |
+|---|---|---|
+| CPA | `foxelcv/CLIProxyAPI` dev 分支，源码编译 | 开 |
+| 管理面板 | `foxelcv/Cli-Proxy-API-Management-Center` dev，bun 编译成单文件 `management.html` | 开 |
+| 插件 cpa-key-billing / claude-keep-rolling / claude-cache-keepalive | foxelcv 各自仓库 dev 分支，在目标机上源码编译 | 开 |
+| 插件 usage-dashboard-zduu（用量统计） | zduu 官方 registry，固定 2.7.9 | 开 |
+| 看门狗 + 开机自启 | CPA/隧道看门狗、Tailscale 看门狗互相拉起；shell 钩子触发 `boot-services.sh`；8G swap | 开 |
+| Cloudflare 命名隧道 | `CF_HOSTNAME` → 本机 8317 | 开 |
+| Tailscale + SSH | auth key 通过密文卡片输入 | 开 |
+| R2 每日加密备份 | gpg 公钥加密后传到 Cloudflare R2，私钥只在你自己电脑上 | **可选** |
+
+## 给 bot 用
+
+把仓库地址发给 bot，说"按 `skills/cpa-box-setup/SKILL.md` 部署"。bot 会问你域名、Tailscale 设备名，用密文卡片要
+Tailscale auth key（要备份时再要 R2 令牌），中途发你一个 Cloudflare 授权链接，最后跑自检直到全部 PASS。
+
+## 手动
+
+```bash
+git clone https://github.com/foxelcv/cpa-box-template.git ~/cpa-box-template && cd ~/cpa-box-template
+CF_HOSTNAME=api.example.com TS_HOSTNAME=cpa-box TS_AUTHKEY=tskey-... ./install.sh
+# 首次会打印 Cloudflare 授权链接，授权后：
+~/cli-proxy-api/cf-setup.sh setup
+~/cpa-box-bin/selfcheck.sh --no-backup
+```
+可选参数：`--no-tunnel` `--no-tailscale` `--no-plugins` `--with-backup <公钥.asc>` `--no-start` `--reset-config`。
+所有设置在 `~/.config/cpa-box/box.env`（模板见 `box/box.env.example`，仓库/分支都能改）。
+
+## 备份（可选）
+
+1. 在你自己的 Windows 电脑上，把 `windows/` 目录拷到一个本地文件夹，运行 `new-backup-key.ps1`（需要 Git for Windows）。
+   生成 `cpa-backup-public.asc`（给 bot）和私钥 + 口令文件（只留在你电脑上，并离线备份一份）。
+2. Cloudflare 后台建一个 R2 桶（如 `cpa-backups`）和一个对该桶有读写权限的 API 令牌。
+3. 让 bot 部署时带上备份：它会用密文卡片要 `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`，问你 endpoint 和桶名，
+   然后 `install.sh --with-backup cpa-backup-public.asc`（已部署的机器可单独跑 `~/cpa-box-bin/setup-backup.sh`）。
+4. 每天 `BACKUP_HOUR`（默认 4 点，`LOG_TZ` 时区）后自动备份；关机错过会补跑；保留 7 天每日 + 4 周每周。
+5. 下载与校验：在 `windows/` 里把 `r2.local.env.example` 复制为 `r2.local.env` 填好（只读令牌即可），双击
+   `download-cpa-backup.cmd`，会下载最新备份、解密并逐个文件校验。恢复时用
+   `verify-cpa-backup.ps1 -File <文件> -KeepTo D:\restore` 保留解密后的数据。
+
+## 目录（都在 `$HOME` 下，box 重置后保留）
+
+`cli-proxy-api/`（bin、config.yaml、secrets/、auths/、plugins/、static/、cloudflared/、logs/）·
+`tailscale/` · `boot-services.sh` · `cpa-bootstrap.sh` · `cpa-box-bin/`（selfcheck 等）· `.local/go` · `build/`（源码）·
+`.config/cpa-box/box.env` · `.profile`/`.bashrc` 里的 `cpa-box boot hook` 块。
+
+## 安全
+
+仓库里没有任何密钥或数据，`.gitignore` 会拦住 config.yaml、secrets、auths、隧道凭据、Tailscale 状态、R2 令牌和 gpg 私钥。
+脚本从不打印密钥。
+
+---
+
+## English
+
+One-shot deployment of CLIProxyAPI on a Grok Bot box: CPA and its management panel built from the foxelcv forks
+(branch `dev`), the plugins `cpa-key-billing`, `claude-keep-rolling`, `claude-cache-keepalive` built from source plus
+`usage-dashboard-zduu@2.7.9` from the zduu registry, watchdogs with boot autostart, a Cloudflare named tunnel, Tailscale
+with SSH, and an optional daily gpg-encrypted backup to Cloudflare R2 (the private key stays on the owner's PC).
+
+Bots: follow `skills/cpa-box-setup/SKILL.md` (operations: `skills/cpa-box-ops/SKILL.md`).
+Manual: `CF_HOSTNAME=... TS_AUTHKEY=... ./install.sh`, then `~/cli-proxy-api/cf-setup.sh setup` after the Cloudflare
+login, then `~/cpa-box-bin/selfcheck.sh`. Settings: `~/.config/cpa-box/box.env`. Uninstall: `./uninstall.sh --yes`.
+
+License: MIT.

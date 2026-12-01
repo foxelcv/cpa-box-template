@@ -1,0 +1,61 @@
+# CLIProxyAPI configuration written by cpa-box-template install.sh (box scheme).
+# Bound to localhost; public access goes through the named Cloudflare tunnel, tailnet access via `tailscale serve`.
+host: "127.0.0.1"
+port: @PORT@
+
+remote-management:
+  # false: management API/panel only from localhost. Set true only if you really need remote management.
+  allow-remote: @ALLOW_REMOTE@
+  # Hashed by CLIProxyAPI on startup; the plaintext copy is $CPA_DIR/secrets/management-secret.
+  secret-key: "@MGMT_SECRET@"
+  disable-control-panel: false
+  # Management panel: built from the foxelcv fork's source by box/cpa/build-panel.sh into static/management.html.
+  # Auto-update stays off so CPA never replaces that build with a (older) release download.
+  disable-auto-update-panel: true
+  panel-github-repository: "https://github.com/foxelcv/Cli-Proxy-API-Management-Center"
+
+# OAuth credentials (claude-<account>.json, ...).
+auth-dir: "@AUTH_DIR@"
+
+# Clients send one of these as "Authorization: Bearer <key>". Copy: $CPA_DIR/secrets/client-api-key
+# (healthcheck.sh / refresh-model-catalog.sh read that file).
+api-keys:
+  - "@API_KEY@"
+
+# Plugins (installed by box/cpa/install-plugins.sh). cpa-key-billing, claude-keep-rolling and
+# claude-cache-keepalive are built from the foxelcv forks' source; usage-dashboard-zduu (用量统计) 2.7.9 comes
+# from the zduu registry below. Lamplighter is deliberately not installed.
+plugins:
+  enabled: true
+  dir: "plugins"
+  store-sources:
+    - "https://raw.githubusercontent.com/zduu/cpa-usage-plugin/main/registry.json"
+  configs:
+    cpa-key-billing:
+      enabled: true
+      priority: 100
+      api_key_only_ui: true
+      routing:
+        strategy: round-robin
+        session-affinity: true
+        session-affinity-ttl: "6h"
+    claude-keep-rolling:
+      enabled: true
+      accounts: []
+      select_all: true
+    claude-cache-keepalive:
+      enabled: true
+      interval_minutes: 40
+    usage-dashboard-zduu:
+      enabled: true
+      storage_enabled: true
+      models_dev_prices_enabled: true
+
+routing:
+  session-affinity: true
+  session-affinity-ttl: "6h"
+
+debug: false
+logging-to-file: false
+usage-statistics-enabled: false
+request-retry: 3

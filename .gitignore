@@ -1,0 +1,37 @@
+# This repo must never contain secrets or data. Everything below is runtime state that lives on the box / PC only.
+config.yaml
+box.env
+*.pid
+*.lock
+*.heartbeat
+.watchdog-stopped
+.maintenance
+.claude-login.*
+logs/
+*.log
+auths/
+secrets/
+cloudflared/*.json
+cloudflared/config.yml
+authkey
+*.state
+state-backup.json
+# binaries and builds
+/bin/
+cli-proxy-api
+dist/
+node_modules/
+*.so
+*.tar.gz
+*.zip
+*.gpg
+# Windows backup folder: keys, passphrase, R2 token, downloaded backups, rclone
+windows/*.local.*
+!windows/r2.local.env.example
+windows/*.secret.asc
+windows/cpa-backup-public.asc
+windows/backups/
+windows/bin/
+*.bak*
+*~
+.DS_Store
