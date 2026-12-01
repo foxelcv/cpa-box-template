@@ -22,7 +22,8 @@ M="http://$CPA_HOST:$CPA_PORT/v0/management"
 SEC="$CPA_DIR/secrets/management-secret"
 [ -s "$SEC" ] || { echo "missing $SEC (plaintext management secret)" >&2; exit 1; }
 api() { curl -s -m "${T:-30}" -H "Authorization: Bearer $(cat "$SEC")" -H 'Content-Type: application/json' "$@"; }
-have() { api "$M/plugins" | jq -e --arg id "$1" '[.. | objects | select(.id? == $id)] | length > 0' >/dev/null 2>&1; }
+# installed = a .so on disk (the management plugin list also shows plugins that only have a config block)
+have() { [ -n "$(ls "$PDIR/$1.so" "$PDIR/$1"-v*.so 2>/dev/null)" ]; }
 enable() { api -X PATCH -d '{"enabled":true}' "$M/plugins/$1/enabled" -o /dev/null -w '%{http_code}'; }
 wait_port() { for _ in $(seq 1 "${1:-60}"); do port_open && return 0; sleep 1; done; return 1; }
 wait_port 30 || { echo "CPA is not listening on $CPA_PORT; start it first (start-watchdog.sh)" >&2; exit 1; }
