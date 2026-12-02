@@ -45,6 +45,11 @@ CF_HOSTNAME=api.example.com TS_HOSTNAME=cpa-box TS_AUTHKEY=tskey-... ./install.s
    `download-cpa-backup.cmd`，会下载最新备份、解密并逐个文件校验。恢复时用
    `verify-cpa-backup.ps1 -File <文件> -KeepTo D:\restore` 保留解密后的数据。
 
+## 保活告警唤醒（可选）
+
+你的保活/监控服务在断线、凭证失效时 POST 到 bot 的 routine，bot 被唤醒后自检自愈并回报。
+模板和接入步骤见 `routines/keepalive-alert/`；地址和密钥不进仓库，由你提供或 bot 生成。
+
 ## 目录（都在 `$HOME` 下，box 重置后保留）
 
 `cli-proxy-api/`（bin、config.yaml、secrets/、auths/、plugins/、static/、cloudflared/、logs/）·

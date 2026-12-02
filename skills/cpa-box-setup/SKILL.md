@@ -84,4 +84,7 @@ Tailscale `ensure-up.sh` + its watchdog; the CPA and Tailscale watchdogs relaunc
 reset are rebuilt by `~/cpa-bootstrap.sh`. Check the hook: `~/cpa-box-bin/install-hooks.sh --check`.
 Optional extra: a Grok Bot routine `@every 10m` whose prompt is "run `bash ~/boot-services.sh`; reply only on error".
 
+Optional keepalive alert wake-up: follow `routines/keepalive-alert/README.md` (routine prompt template + webhook
+setup steps; the user's monitoring-service details live on their PC, ask or read them there). Never write the webhook URL or secret into the repo, chat or the user's PC.
+
 Day-2 operations: skill `cpa-box-ops`.
