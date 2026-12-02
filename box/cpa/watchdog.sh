@@ -4,7 +4,9 @@
 #  - CPA runs as our child and we `wait` on it, so a crash is noticed instantly and CPA restarts immediately.
 #    Quick repeated crashes back off 1,2,4..60s (reset once CPA has stayed up STABLE_AFTER s).
 #    A CPA we did not start ourselves (start.sh / healthcheck) is adopted and polled every TICK s.
-#  - CPA alive but not answering HTTP for HEALTH_FAILS checks in a row (every HEALTH_EVERY s) -> killed + restarted.
+#  - CPA alive but not answering HTTP for HEALTH_FAILS checks in a row (every HEALTH_EVERY s, default 24x5s = 2 min) -> killed + restarted.
+#    (2026-12-02: raised from 6 checks; the usage-dashboard plugin can freeze the whole process 30-40s while it
+#    loads/saves a large usage snapshot, and the old 30s limit turned that into a kill loop.)
 #    Failures only count once CPA has answered after its start, or START_GRACE s after its start (slow starts under
 #    memory pressure took 130s+). With MemAvailable < MEM_GUARD_MB nothing is killed (logged only): killing a CPA
 #    that is merely slow because the box is out of memory just restarts the slow start (2026-11-03 15:39-15:41 loop).
@@ -18,7 +20,7 @@
 mkdir -p "$LOG_DIR"
 exec 6>"$WD_LOCK"; flock -n 6 || exit 0
 echo $$ > "$WD_PIDFILE"; rm -f "$WD_STOPPED"
-TICK=${TICK:-2}; HEALTH_EVERY=${HEALTH_EVERY:-5}; HEALTH_FAILS=${HEALTH_FAILS:-6}; START_GRACE=${START_GRACE:-90}
+TICK=${TICK:-2}; HEALTH_EVERY=${HEALTH_EVERY:-5}; HEALTH_FAILS=${HEALTH_FAILS:-24}; START_GRACE=${START_GRACE:-180}
 STABLE_AFTER=${STABLE_AFTER:-60}; MAX_BACKOFF=${MAX_BACKOFF:-60}; PEER_STALE=${PEER_STALE:-300}
 MEM_GUARD_MB=${MEM_GUARD_MB:-1024}
 log() { echo "$(TZ=$LOG_TZ date '+%F %T %Z') $*" >> "$LOG_DIR/watchdog.log"; }
