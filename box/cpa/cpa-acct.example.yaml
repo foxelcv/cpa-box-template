@@ -1,0 +1,24 @@
+# cpa-acct onboarding spec. Dry run:  cpa-acct onboard this.yaml      Execute:  cpa-acct onboard this.yaml --apply --test
+# Values in defaults apply to every keys[] entry; an entry overrides them.
+defaults:
+  group: 客                    # panel account group (name or id); omit to leave as is
+  concurrency: 10              # key-billing concurrency limit
+  plan: 30天-首用起算           # key-billing plan name or id; "" unbinds; omit to leave as is
+  auth_mode: setup-token自动授权 # or setup-token手动导入 (middle part of the note)
+  subscription:                # Beijing dates; written to every bound auth file
+    start: 2026-12-02
+    cycle: monthly
+    auto_renew: false
+keys:
+  # one account -> one key; credential_group / key file default to the email local part
+  - accounts: [alice123@example.com]
+    credential_group: alice     # optional
+    tags: [team]                     # note gets --team
+  # several accounts -> ONE shared key (default)
+  - accounts: [a@example.com, b@example.com]
+    credential_group: pair-ab        # recommended for shared keys (default joins local parts with +)
+    label: pair-ab专用--{date}        # default {cg}专用--{date}
+  # several accounts, one key each
+  - accounts: [c@example.com, d@example.com]
+    per_account: true
+    trial: {days: 7, until: 2026-12-09}   # note --pro--试用7天至2026-12-09, subscription.end = until

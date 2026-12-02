@@ -33,6 +33,20 @@ CF_HOSTNAME=api.example.com TS_HOSTNAME=cpa-box TS_AUTHKEY=tskey-... ./install.s
 可选参数：`--no-tunnel` `--no-tailscale` `--no-plugins` `--with-backup <公钥.asc>` `--no-start` `--reset-config`。
 所有设置在 `~/.config/cpa-box/box.env`（模板见 `box/box.env.example`，仓库/分支都能改）。
 
+## 新账号开 key（cpa-acct）
+
+`~/cpa-box-bin/cpa-acct` 一条命令完成：生成专用 key（存 `~/cli-proxy-api/secrets/keys/<名>.key`，600）、加进 CPA 并绑账号分组、写账号的 note / 订阅日期 / 面板分组、在 key-billing 里设备注名、并发、计划和账号白名单。默认只打印计划，加 `--apply` 才执行；执行前自动备份到 `~/backup/auth-edits/cpa-acct-<时间>/`；重复执行会复用已有 key，不会重复创建。
+
+```bash
+cpa-acct onboard --account a@example.com --group 客 --concurrency 10 --plan 30天-首用起算 --sub-start 2026-12-02 --team          # 先看计划
+cpa-acct onboard --account a@example.com ... --apply --test   # 执行，并发一条测试请求确认走的是这个账号
+cpa-acct onboard spec.yaml --apply                             # 批量：配置文件格式见 cpa-acct.example.yaml
+cpa-acct list      # 所有 key 的备注名、绑定账号、并发、计划、白名单
+cpa-acct verify    # 查白名单缺失、note 格式、缺订阅日期
+```
+
+多个 `--account` 默认共用一个 key（加 `--per-account` 则每个账号一个）。账号分组名默认取邮箱 @ 前面的部分，可用 `--credential-group` 指定。如果执行后提示新 key 返回 401，说明这台 CPA 没热加载，重启 CPA 后用 `--test` 再跑一次即可。
+
 ## 备份（可选）
 
 1. 在你自己的 Windows 电脑上，把 `windows/` 目录拷到一个本地文件夹，运行 `new-backup-key.ps1`（需要 Git for Windows）。

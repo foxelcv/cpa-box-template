@@ -35,6 +35,15 @@ touch $T/.watchdog-stopped       # keep the Tailscale watchdog from being relaun
 ```
 Logs: `$D/logs/{watchdog.log,cpa.out,tunnel.log,boot.log,backup.log}`, `$T/{ensure-up.log,watchdog.log,tailscaled.log}`.
 
+## Onboarding an account to its own key (cpa-acct)
+
+Use `~/cpa-box-bin/cpa-acct` instead of hand-editing the management APIs. It covers the CPA key list, the key's credential group, the account's credential_group/note/subscription/panel group, and key-billing label/concurrency/plan/**account whitelist**. The whitelist is the step most often missed.
+- Always dry-run first (no `--apply`), read the printed diff (`was ...`), then `--apply --test`. `--test` must report `served by <the account> (inside the whitelist)`.
+- Several `--account` share one key by default; `--per-account` gives one each. credential_group defaults to the email local part.
+- Spec files: `~/cpa-box-bin/cpa-acct.example.yaml`. Plan `""` unbinds; an omitted field is left unchanged.
+- A 401 after apply means this CPA did not hot-reload the key: restart CPA, re-run with `--test` (idempotent: it reuses the key file).
+- `cpa-acct list` / `cpa-acct verify` for audits. It never prints full keys; neither should you.
+
 ## How it runs
 - `~/boot-services.sh` (from the shell boot hook): swap + apt, then CPA watchdog, backup scheduler, Tailscale.
 - `$D/watchdog.sh`: single instance, runs CPA as its child, health checks, hang kill with backoff, VM resume and stale
