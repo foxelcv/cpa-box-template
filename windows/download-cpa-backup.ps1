@@ -2,10 +2,14 @@
 #   .\download-cpa-backup.ps1            -> newest daily backup
 #   .\download-cpa-backup.ps1 -List      -> list what is in the bucket
 #   .\download-cpa-backup.ps1 -Name cpa-20261201-0400.tar.gz.gpg   -> a specific one (from daily/ or weekly/)
-param([switch]$List, [string]$Name)
+#   -Prefix cc-example/   -> the site's folder in the bucket (box.env R2_PREFIX); default R2_PREFIX in r2.local.env, else bucket root
+param([switch]$List, [string]$Name, [string]$Prefix)
 . (Join-Path $PSScriptRoot '_common.ps1')
 $bucket = Read-R2Env
 $rclone = Get-Rclone
+if (-not $PSBoundParameters.ContainsKey('Prefix')) { $Prefix = $env:CPA_R2_PREFIX }
+if ($Prefix -and -not $Prefix.EndsWith('/')) { $Prefix += '/' }
+$bucket = "$bucket/$($Prefix.TrimEnd('/'))".TrimEnd('/')
 if ($List) { & $rclone lsl "r2:$bucket"; exit $LASTEXITCODE }
 $dst = Join-Path $d 'backups'; New-Item -ItemType Directory -Force $dst | Out-Null
 if ($Name) {

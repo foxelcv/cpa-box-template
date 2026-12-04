@@ -21,6 +21,7 @@ function Read-R2Env {
   foreach ($l in Get-Content $f) { if ($l -match '^\s*([A-Z0-9_]+)\s*=\s*(.*?)\s*$') { $h[$Matches[1]] = $Matches[2].Trim('"') } }
   foreach ($k in 'R2_ACCESS_KEY_ID', 'R2_SECRET_ACCESS_KEY', 'R2_ENDPOINT') { if (-not $h[$k]) { throw "$k missing in $f" } }
   if (-not $h['R2_BUCKET']) { $h['R2_BUCKET'] = 'cpa-backups' }
+  $env:CPA_R2_PREFIX = $h['R2_PREFIX']
   $env:RCLONE_CONFIG = 'NUL'
   $env:RCLONE_CONFIG_R2_TYPE = 's3'; $env:RCLONE_CONFIG_R2_PROVIDER = 'Cloudflare'
   $env:RCLONE_CONFIG_R2_ACCESS_KEY_ID = $h['R2_ACCESS_KEY_ID']

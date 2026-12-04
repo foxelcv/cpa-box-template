@@ -15,6 +15,7 @@ trap 'log "FAILED at line $LINENO"; echo "{\"ok\":false,\"at\":\"$(date -Isecond
 exec 9>"$CPA_DIR/logs/.backup.lock"; flock -n 9 || { log "skip: another backup is running"; exit 0; }
 
 set -a; . "$CPA_DIR/secrets/r2-backup.env"; set +a
+R2_PREFIX=${R2_PREFIX:-}   # per-site folder in the bucket, e.g. "cc-example/" (box.env); empty = bucket root
 export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
   RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
   RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true RCLONE_CONFIG_R2_ACL=private
@@ -58,14 +59,14 @@ tar -C "$work" -cf - cpa-data | gzip -6 | gpg --homedir "$GPGHOME" --batch --qui
   --compress-algo none -r "$FPR" -e -o "$work/$name"
 size=$(stat -c %s "$work/$name")
 
-"$RCLONE" copyto "$work/$name" "r2:$R2_BUCKET/daily/$name" --s3-upload-concurrency 4 --retries 5 --low-level-retries 10 -q
-if [ "$(date +%u)" = 7 ] || ! "$RCLONE" lsf "r2:$R2_BUCKET/weekly/" -q 2>/dev/null | grep -q .; then
-  "$RCLONE" copyto "r2:$R2_BUCKET/daily/$name" "r2:$R2_BUCKET/weekly/$name" -q
+"$RCLONE" copyto "$work/$name" "r2:$R2_BUCKET/${R2_PREFIX}daily/$name" --s3-upload-concurrency 4 --retries 5 --low-level-retries 10 -q
+if [ "$(date +%u)" = 7 ] || ! "$RCLONE" lsf "r2:$R2_BUCKET/${R2_PREFIX}weekly/" -q 2>/dev/null | grep -q .; then
+  "$RCLONE" copyto "r2:$R2_BUCKET/${R2_PREFIX}daily/$name" "r2:$R2_BUCKET/${R2_PREFIX}weekly/$name" -q
 fi
 # retention (BACKUP_KEEP_DAILY / BACKUP_KEEP_WEEKLY days)
-"$RCLONE" delete "r2:$R2_BUCKET/daily/" --min-age "${BACKUP_KEEP_DAILY:-7}d6h" -q || true
-"$RCLONE" delete "r2:$R2_BUCKET/weekly/" --min-age "$(( ${BACKUP_KEEP_WEEKLY:-28} + 1 ))d" -q || true
-"$RCLONE" copyto "$work/$name" "r2:$R2_BUCKET/latest.tar.gz.gpg" -q 2>/dev/null || true
+"$RCLONE" delete "r2:$R2_BUCKET/${R2_PREFIX}daily/" --min-age "${BACKUP_KEEP_DAILY:-7}d6h" -q || true
+"$RCLONE" delete "r2:$R2_BUCKET/${R2_PREFIX}weekly/" --min-age "$(( ${BACKUP_KEEP_WEEKLY:-28} + 1 ))d" -q || true
+"$RCLONE" copyto "$work/$name" "r2:$R2_BUCKET/${R2_PREFIX}latest.tar.gz.gpg" -q 2>/dev/null || true
 
 secs=$(( $(date +%s) - start ))
 date +%F > "$CPA_DIR/logs/.last-backup-date"

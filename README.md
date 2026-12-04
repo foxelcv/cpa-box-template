@@ -53,6 +53,7 @@ cpa-acct verify    # 查白名单缺失、note 格式、缺订阅日期
    生成 `cpa-backup-public.asc`（给 bot）和私钥 + 口令文件（只留在你电脑上，并离线备份一份）。
 2. Cloudflare 后台建一个 R2 桶（如 `cpa-backups`）和一个对该桶有读写权限的 API 令牌。
 3. 让 bot 部署时带上备份：它会用密文卡片要 `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`，问你 endpoint 和桶名，
+   多个站点共用一个桶时，在 `box.env` 里给每个站点设不同的 `R2_PREFIX`（如 `cc-example/`），备份就会放进各自的文件夹，互不覆盖；Windows 端在 `r2.local.env` 里设同样的 `R2_PREFIX`，或者运行时加 `-Prefix`。
    然后 `install.sh --with-backup cpa-backup-public.asc`（已部署的机器可单独跑 `~/cpa-box-bin/setup-backup.sh`）。
 4. 每天 `BACKUP_HOUR`（默认 4 点，`LOG_TZ` 时区）后自动备份；关机错过会补跑；保留 7 天每日 + 4 周每周。
 5. 下载与校验：在 `windows/` 里把 `r2.local.env.example` 复制为 `r2.local.env` 填好（只读令牌即可），双击
