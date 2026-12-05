@@ -39,10 +39,15 @@ plugins:
         strategy: round-robin
         session-affinity: true
         session-affinity-ttl: "6h"
+    # Accounts, models and "keep rolling while disabled" (ping_disabled) are set from the plugin's panel.
+    # Each ping picks one of models at random per account; schedule + weekly-limit waits persist in
+    # plugins/claude-keep-rolling-state.json.
     claude-keep-rolling:
       enabled: true
       accounts: []
       select_all: true
+      models:
+        - claude-haiku-4-5-20251001
     claude-cache-keepalive:
       enabled: true
       interval_minutes: 40

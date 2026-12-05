@@ -62,9 +62,13 @@ $D/install-plugins.sh --force    # rebuild plugins
 $D/build-panel.sh                # rebuild the panel
 ```
 Roll back CPA: `mv $D/bin/cli-proxy-api.prev $D/bin/cli-proxy-api && $D/stop.sh` (the watchdog starts it again).
+Hot-swap one plugin without a restart: CPA only reloads a plugin when a new .so path appears (overwriting the same
+file only reconfigures the old instance). Copy the build as `plugins/linux/<arch>/<id>-v<version>.so`, move the old .so
+out of that dir, and if the log shows no `hot reloaded plugin_id=<id>`, make a harmless edit inside that plugin's
+`plugins.configs.<id>` block (back up config.yaml first). Check `active_version=` in `logs/main.log`.
 
 ## Backup (optional, R2)
-- `$D/backup.sh`: snapshot of config, auths (incl. `kv.db`), plugins + plugin DBs (sqlite `.backup`), usage statistics,
+- `$D/backup.sh`: snapshot of config, auths (incl. `kv.db`), plugins + plugin DBs (sqlite `.backup`) and plugin state JSON, usage statistics,
   secrets (except the R2 token and gpg dir), cloudflared, tailscale state; `MANIFEST.sha256`; gpg-encrypted to the
   owner's public key; uploads `daily/`, Sunday `weekly/`, `latest.tar.gz.gpg`; retention 7 daily / 28 days weekly.
 - `$D/backup-scheduler.sh`: every 5 min, runs once a day after `BACKUP_HOUR` (catch-up if the box was off), retries 1h
