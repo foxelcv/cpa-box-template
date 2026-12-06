@@ -18,5 +18,5 @@ while :; do
      && [ ! -f "$D/.maintenance" ] && [ "$(date +%s)" -ge "$next_try" ]; then
     nice -n 10 /bin/bash "$D/backup.sh" >>"$D/logs/backup.log" 2>&1 7>&- || next_try=$(( $(date +%s) + 3600 ))
   fi
-  sleep 300
+  sleep 300 7>&-   # keep the lock out of sleep (else a killed scheduler holds it for 5 min)
 done
