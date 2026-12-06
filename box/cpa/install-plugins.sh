@@ -1,21 +1,25 @@
 #!/usr/bin/env bash
 # Install the four CPA plugins (idempotent). Needs CPA running with plugins.enabled=true (templates/config.yaml.tmpl).
-#  - built from source (foxelcv forks, branch dev by default; C-shared .so, needs Go + gcc), copied to plugins/<os>/<arch>/:
+#  All four are built from source from the foxelcv forks (branch dev by default; C-shared .so, needs Go + gcc) and
+#  copied to plugins/<os>/<arch>/<id>.so:
 #      cpa-key-billing         PLUGIN_KEY_BILLING_REPO / _REF
 #      claude-keep-rolling     PLUGIN_KEEP_ROLLING_REPO / _REF
 #      claude-cache-keepalive  PLUGIN_CACHE_KEEPALIVE_REPO / _REF
+#      usage-dashboard-zduu    PLUGIN_USAGE_DASHBOARD_REPO / _REF  (fork of zduu/cpa-usage-plugin; Go module in go/)
 #    These are custom builds: never install/update them from the plugin store (that would replace them).
-#  - store: usage-dashboard-zduu (zduu registry, CPA_STORE_PLUGINS="id@version ...") via the management API.
+#  - optional store installs: CPA_STORE_PLUGINS="id@version ..." via the management API (empty by default).
 #   install-plugins.sh [--force]    --force rebuilds/reinstalls plugins that are already present
 . "$(dirname "${BASH_SOURCE[0]}")/common.sh"
 BOX_ENV="${CPA_BOX_ENV:-$HOME/.config/cpa-box/box.env}"; [ -f "$BOX_ENV" ] && . "$BOX_ENV"
 PERSIST_ROOT=${PERSIST_ROOT:-$HOME}
-CPA_STORE_PLUGINS=${CPA_STORE_PLUGINS:-"usage-dashboard-zduu@2.7.9"}
+CPA_STORE_PLUGINS=${CPA_STORE_PLUGINS:-}
 SRC_PLUGINS=(
   "cpa-key-billing|${PLUGIN_KEY_BILLING_REPO:-https://github.com/foxelcv/cpa-plugin-key-billing.git}|${PLUGIN_KEY_BILLING_REF:-dev}|./cmd/cpa-key-billing|cshared|"
   "claude-keep-rolling|${PLUGIN_KEEP_ROLLING_REPO:-https://github.com/foxelcv/claude-keep-rolling.git}|${PLUGIN_KEEP_ROLLING_REF:-dev}|.||-X main.pluginVersion=@VER@"
   "claude-cache-keepalive|${PLUGIN_CACHE_KEEPALIVE_REPO:-https://github.com/foxelcv/cpa_claude_cache_keep.git}|${PLUGIN_CACHE_KEEPALIVE_REF:-dev}|.||"
+  "usage-dashboard-zduu|${PLUGIN_USAGE_DASHBOARD_REPO:-https://github.com/foxelcv/cpa-usage-plugin.git}|${PLUGIN_USAGE_DASHBOARD_REF:-dev}|.|||go"
 )
+# spec: id|repo|ref|package|tags|extra ldflags (@VER@ = git describe)|module dir inside the repo (default: repo root)
 SRC_ROOT=${PLUGIN_SRC_DIR:-$PERSIST_ROOT/build/plugins}
 FORCE=0; [ "${1:-}" = --force ] && FORCE=1
 M="http://$CPA_HOST:$CPA_PORT/v0/management"
@@ -35,7 +39,7 @@ GO=$(command -v go || echo "${GO_ROOT:-$PERSIST_ROOT/.local/go}/bin/go")
 command -v gcc >/dev/null || sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y -qq gcc >/dev/null 2>&1 || true
 command -v git >/dev/null || sudo -n DEBIAN_FRONTEND=noninteractive apt-get install -y -qq git >/dev/null 2>&1 || true
 for spec in "${SRC_PLUGINS[@]}"; do
-  IFS='|' read -r id repo ref pkg tags xld <<<"$spec"
+  IFS='|' read -r id repo ref pkg tags xld moddir <<<"$spec"
   dst="$PDIR/$id.so"
   cur=$(ls "$dst" "$PDIR/$id"-v*.so 2>/dev/null | head -1)
   if [ $FORCE = 0 ] && [ -n "$cur" ]; then echo "plugin $id: already present ($cur)"; continue; fi
@@ -43,7 +47,7 @@ for spec in "${SRC_PLUGINS[@]}"; do
   src="$SRC_ROOT/$id"; mkdir -p "$SRC_ROOT"
   if { [ -d "$src/.git" ] || timeout 300 git clone -q "$repo" "$src"; } && timeout 300 git -C "$src" fetch -q origin "$ref" && git -C "$src" checkout -q --detach FETCH_HEAD; then
     ver=$(git -C "$src" describe --tags --always 2>/dev/null | sed 's/^v//')
-    if (cd "$src" && CGO_ENABLED=1 GOOS=$os GOARCH=$arch GOTOOLCHAIN=auto timeout 1200 "$GO" build -trimpath -buildvcs=false ${tags:+-tags "$tags"} -ldflags "-s -w ${xld//@VER@/$ver}" -buildmode=c-shared -o "dist/$id.so" "$pkg") \
+    if (cd "$src/${moddir:-.}" && mkdir -p "$src/dist" && CGO_ENABLED=1 GOOS=$os GOARCH=$arch GOTOOLCHAIN=auto timeout 1200 "$GO" build -trimpath -buildvcs=false ${tags:+-tags "$tags"} -ldflags "-s -w ${xld//@VER@/$ver}" -buildmode=c-shared -o "$src/dist/$id.so" "$pkg") \
        && install -m 755 "$src/dist/$id.so" "$dst.new" && mv -f "$dst.new" "$dst"; then
       # a store copy (<id>-v<ver>.so) would load the same plugin id twice: park it outside the plugin dir
       for o in "$PDIR/$id"-v*.so; do [ -e "$o" ] && mkdir -p "$CPA_DIR/plugins-replaced" && mv -f "$o" "$CPA_DIR/plugins-replaced/"; done

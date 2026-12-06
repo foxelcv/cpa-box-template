@@ -22,14 +22,13 @@ auth-dir: "@AUTH_DIR@"
 api-keys:
   - "@API_KEY@"
 
-# Plugins (installed by box/cpa/install-plugins.sh). cpa-key-billing, claude-keep-rolling and
-# claude-cache-keepalive are built from the foxelcv forks' source; usage-dashboard-zduu (用量统计) 2.7.9 comes
-# from the zduu registry below. Lamplighter is deliberately not installed.
+# Plugins (installed by box/cpa/install-plugins.sh). All four (cpa-key-billing, claude-keep-rolling,
+# claude-cache-keepalive, usage-dashboard-zduu 用量统计) are built from the foxelcv forks' source. No store source is
+# configured on purpose, so the plugin store can't offer upstream "updates" that would replace them.
+# Lamplighter is deliberately not installed.
 plugins:
   enabled: true
   dir: "plugins"
-  store-sources:
-    - "https://raw.githubusercontent.com/zduu/cpa-usage-plugin/main/registry.json"
   configs:
     cpa-key-billing:
       enabled: true

@@ -1,6 +1,6 @@
 ---
 name: cpa-box-setup
-description: PRIMARY ENTRY POINT. Deploy CLIProxyAPI (CPA) on a Grok Bot box from the cpa-box-template repo - CPA and its management panel built from the foxelcv forks, four plugins (three built from source plus usage-dashboard-zduu 2.7.9), watchdogs and boot autostart, Cloudflare named tunnel, Tailscale with SSH, and optionally a daily encrypted backup to Cloudflare R2. Asks for each secret through a masked secret card, then self-checks.
+description: PRIMARY ENTRY POINT. Deploy CLIProxyAPI (CPA) on a Grok Bot box from the cpa-box-template repo - CPA and its management panel built from the foxelcv forks, four plugins (all built from the foxelcv forks' source), watchdogs and boot autostart, Cloudflare named tunnel, Tailscale with SSH, and optionally a daily encrypted backup to Cloudflare R2. Asks for each secret through a masked secret card, then self-checks.
 ---
 
 # cpa-box-setup
@@ -54,9 +54,9 @@ What `install.sh` does, in order:
    from `foxelcv/Cli-Proxy-API-Management-Center@dev` with bun into `~/cli-proxy-api/static/management.html`.
 3. `config.yaml` + generated `secrets/client-api-key` and `secrets/management-secret`.
 4. CPA watchdog (runs CPA and cloudflared, restarts them, handles VM pause/resume).
-5. Plugins: `cpa-key-billing`, `claude-keep-rolling`, `claude-cache-keepalive` built from the foxelcv forks (dev), plus
-   `usage-dashboard-zduu@2.7.9` from the zduu registry; all enabled. Never install Lamplighter, and never "update" the
-   three custom plugins from the plugin store (that replaces them with upstream builds).
+5. Plugins: `cpa-key-billing`, `claude-keep-rolling`, `claude-cache-keepalive` and `usage-dashboard-zduu` (fork of
+   zduu/cpa-usage-plugin) all built from the foxelcv forks (dev); all enabled. Never install Lamplighter, and never
+   "update" these plugins from the plugin store (that replaces them with upstream builds).
 6. Cloudflare: if not authorized yet it prints a `https://dash.cloudflare.com/argotunnel?...` URL.
 7. Tailscale up with SSH (`TS_SSH=1`) and `tailscale serve` of port 8317 on the tailnet.
 8. Optional backup: rclone into `~/cli-proxy-api/bin`, credentials into `secrets/r2-backup.env`, public key imported,

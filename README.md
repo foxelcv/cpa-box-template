@@ -9,8 +9,7 @@ English summary below.
 |---|---|---|
 | CPA | `foxelcv/CLIProxyAPI` dev 分支，源码编译 | 开 |
 | 管理面板 | `foxelcv/Cli-Proxy-API-Management-Center` dev，bun 编译成单文件 `management.html` | 开 |
-| 插件 cpa-key-billing / claude-keep-rolling / claude-cache-keepalive | foxelcv 各自仓库 dev 分支，在目标机上源码编译 | 开 |
-| 插件 usage-dashboard-zduu（用量统计） | zduu 官方 registry，固定 2.7.9 | 开 |
+| 插件 cpa-key-billing / claude-keep-rolling / claude-cache-keepalive / usage-dashboard-zduu（用量统计） | foxelcv 各自仓库 dev 分支，在目标机上源码编译（用量统计是 zduu/cpa-usage-plugin 的 fork）；不配置插件商店源，别在商店里更新它们 | 开 |
 | 看门狗 + 开机自启 | CPA/隧道看门狗、Tailscale 看门狗互相拉起；shell 钩子触发 `boot-services.sh`；8G swap | 开 |
 | Cloudflare 命名隧道 | `CF_HOSTNAME` → 本机 8317 | 开 |
 | Tailscale + SSH | auth key 通过密文卡片输入 | 开 |
@@ -93,8 +92,8 @@ cpa-acct verify    # 查白名单缺失、note 格式、缺订阅日期
 ## English
 
 One-shot deployment of CLIProxyAPI on a Grok Bot box: CPA and its management panel built from the foxelcv forks
-(branch `dev`), the plugins `cpa-key-billing`, `claude-keep-rolling`, `claude-cache-keepalive` built from source plus
-`usage-dashboard-zduu@2.7.9` from the zduu registry, watchdogs with boot autostart, a Cloudflare named tunnel, Tailscale
+(branch `dev`), the plugins `cpa-key-billing`, `claude-keep-rolling`, `claude-cache-keepalive` and
+`usage-dashboard-zduu` all built from the foxelcv forks' source, watchdogs with boot autostart, a Cloudflare named tunnel, Tailscale
 with SSH, and an optional daily gpg-encrypted backup to Cloudflare R2 (the private key stays on the owner's PC).
 
 Bots: follow `skills/cpa-box-setup/SKILL.md` (operations: `skills/cpa-box-ops/SKILL.md`).

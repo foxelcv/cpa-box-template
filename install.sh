@@ -8,7 +8,7 @@
 #                          foxelcv/Cli-Proxy-API-Management-Center@dev, Tailscale binaries, boot hook
 #  2. config.yaml + secrets/{client-api-key,management-secret} (generated, never printed)
 #  3. CPA watchdog (CPA + cloudflared supervised; restarts them, survives box sleep/wake)
-#  4. plugins: cpa-key-billing, claude-keep-rolling, claude-cache-keepalive built from source, usage-dashboard-zduu@2.7.9
+#  4. plugins: cpa-key-billing, claude-keep-rolling, claude-cache-keepalive, usage-dashboard-zduu built from the foxelcv forks
 #  5. Cloudflare named tunnel for CF_HOSTNAME (prints a login URL the owner must open the first time)
 #  6. Tailscale with SSH (TS_AUTHKEY env, or existing state)
 #  7. optional: encrypted daily backup to Cloudflare R2 (needs R2_* env vars, see box/backup/setup-backup.sh)

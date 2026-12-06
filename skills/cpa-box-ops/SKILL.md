@@ -28,7 +28,7 @@ $D/restart-tunnel.sh [fast]      # serialized tunnel restart
 touch $D/.maintenance            # pause CPA restarts and backups (rm to resume)
 $D/cf-setup.sh login|setup|status
 $D/claude-login.sh start|status|paste URL|stop
-$D/install-plugins.sh [--force]  # rebuild the 3 source plugins + reinstall the store one, restarts CPA if needed
+$D/install-plugins.sh [--force]  # rebuild the 4 plugins from the foxelcv forks, restarts CPA if needed
 $D/build-panel.sh                # rebuild static/management.html from PANEL_REPO@PANEL_REF
 bash $T/ensure-up.sh             # bring Tailscale up (TS_AUTHKEY=... $T/set-authkey.sh if the state was lost)
 touch $T/.watchdog-stopped       # keep the Tailscale watchdog from being relaunched
