@@ -48,7 +48,7 @@ sleep 2
 
 # 3. save what is here now
 SAVE="$PERSIST_ROOT/backup/pre-restore-$(date +%Y%m%d-%H%M%S)"; mkdir -p "$SAVE"; chmod 700 "$SAVE"
-for x in config.yaml auths secrets plugins/*.db plugins/*.json usage-statistics cloudflared claude-cache-keepalive.*.json; do
+for x in config.yaml auths secrets plugins/*.db plugins/*.json usage-statistics usage-core cloudflared claude-cache-keepalive.*.json; do
   for f in "$CPA_DIR"/$x; do [ -e "$f" ] && { mkdir -p "$SAVE/$(dirname "${f#$CPA_DIR/}")"; cp -a "$f" "$SAVE/${f#$CPA_DIR/}"; }; done; done
 [ -d "$HOME/.cli-proxy-api" ] && cp -a "$HOME/.cli-proxy-api" "$SAVE/home-dot-cli-proxy-api"
 echo "current data saved to $SAVE"
@@ -62,6 +62,7 @@ mkdir -p "$CPA_DIR/plugins"
 rm -f "$CPA_DIR"/plugins/*.db-wal "$CPA_DIR"/plugins/*.db-shm
 for f in "$D"/plugins/*.db "$D"/plugins/*.json; do [ -f "$f" ] && cp -a "$f" "$CPA_DIR/plugins/"; done
 [ -d "$D/usage-statistics" ] && { rm -rf "$CPA_DIR/usage-statistics"; cp -a "$D/usage-statistics" "$CPA_DIR/"; }
+[ -f "$D/usage-core/usage-statistics.db" ] && { mkdir -p "$CPA_DIR/usage-core"; cp -a "$D/usage-core/usage-statistics.db" "$CPA_DIR/usage-core/"; }
 [ -d "$D/cloudflared" ] && { rm -rf "$CPA_DIR/cloudflared"; cp -a "$D/cloudflared" "$CPA_DIR/"; }
 for f in "$D"/claude-cache-keepalive.*.json; do [ -f "$f" ] && cp -a "$f" "$CPA_DIR/"; done
 [ -d "$D/home-dot-cli-proxy-api" ] && { mkdir -p "$HOME/.cli-proxy-api"; cp -a "$D/home-dot-cli-proxy-api/." "$HOME/.cli-proxy-api/"; }

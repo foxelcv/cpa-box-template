@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Encrypted CPA data backup to Cloudflare R2.
 # Data only: config.yaml (keys, credential groups), secrets/ (minus backup creds), auths/,
-# key-billing DB (online snapshot), usage-statistics/, plugin state JSON, keepalive settings,
+# key-billing DB (online snapshot), usage-statistics/, usage-core/usage-statistics.db (not usage-records.db), plugin state JSON, keepalive settings,
 # cloudflared/ (tunnel credentials), ~/.cli-proxy-api, box.env (no secrets) and VERSIONS
 # (the commits/builds that were running). Not included: logs, request-audit, bin, plugin .so,
 # panel, scripts - those are rebuilt from git by install.sh (pin with VERSIONS, see restore.sh).
@@ -47,6 +47,8 @@ KB=plugins/cpa-key-billing-state-v1.db
 tar -C "$CPA_DIR" -cf - auths | tar -C "$stage" -xf -
 cp -a "$CPA_DIR"/plugins/*.json "$stage/plugins/" 2>/dev/null || true   # plugin state files, e.g. claude-keep-rolling-state.json
 [ -d "$CPA_DIR/usage-statistics" ] && tar -C "$CPA_DIR" --exclude '.writer.lock' -cf - usage-statistics | tar -C "$stage" -xf -
+# core usage statistics (CPA >= ADR-001); usage-core/usage-records.db (per-request records) is left out on purpose: large and rebuildable
+[ -f "$CPA_DIR/usage-core/usage-statistics.db" ] && { mkdir -p "$stage/usage-core"; cp -a "$CPA_DIR/usage-core/usage-statistics.db" "$stage/usage-core/"; }
 tar -C "$CPA_DIR" --exclude 'secrets/r2-backup.env' --exclude 'secrets/gnupg' --exclude 'secrets/backup-key.fpr' -cf - secrets | tar -C "$stage" -xf -
 cp -a "$CPA_DIR/cloudflared" "$stage/" 2>/dev/null || true
 cp -a "$CPA_DIR/config.yaml" "$CPA_DIR"/claude-cache-keepalive.*.json "$stage/" 2>/dev/null || true
