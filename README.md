@@ -68,6 +68,7 @@ cpa-acct verify    # 查白名单缺失、note 格式、缺订阅日期
 2. 在你自己的电脑上下载并解密：`download-cpa-backup.ps1 -Prefix <站点>/`，再 `verify-cpa-backup.ps1 -File <文件> -KeepTo <目录>`，
    把 `<目录>\cpa-data` 打成 tar.gz 交给新机器（聊天上传或经 Tailscale 传）。私钥不离开你的电脑；里面有凭证，用完删掉明文副本。
 3. 新机器上：`~/cpa-box-bin/restore.sh <文件.tar.gz> --no-tunnel --yes`，确认 key、凭证、调用数据都在。
+   只是演练时，验证完就 `touch ~/cli-proxy-api/.maintenance && ~/cli-proxy-api/stop-all.sh` 停掉：同一套 OAuth 凭证在两台机器上同时刷新，会把线上那台的令牌顶掉。
 4. 确认旧机器已停，`rm ~/cli-proxy-api/.tunnel-disabled` 打开隧道。
 5. box.env 设好该站的 `R2_PREFIX`，跑 `setup-backup.sh` 重新开备份；Tailscale 需要新的 auth key。
 

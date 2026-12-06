@@ -97,6 +97,8 @@ decided by the user at that time; ask if it is not clear. Code always comes from
 5. **Backup again:** set the site's `R2_PREFIX` in box.env, then `setup-backup.sh <public.asc> --now` as in step 2.
    Tailscale needs a new auth key (its state is not in the backup).
 
+Drill only: after checking, stop CPA on the drill box (`touch ~/cli-proxy-api/.maintenance && ~/cli-proxy-api/stop-all.sh`); two boxes refreshing the same OAuth credentials will knock out the live box's tokens. Delete the decrypted copies afterwards.
+
 ## Boot autostart (how it works, no action needed)
 A Grok Bot box has no systemd/cron and XDG autostart does not fire. The chain is: bot wakes, first agent Shell runs
 `bash -ilc`, `~/.profile`/`~/.bashrc` contain the marked `cpa-box boot hook` block, which launches `~/boot-services.sh`

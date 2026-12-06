@@ -6,6 +6,7 @@ param([string]$File, [string]$KeepTo)
 $git = Get-GitUsrBin
 if (-not $File) { $File = (Get-ChildItem (Join-Path $d 'backups') -Filter 'cpa-*.gpg' | Sort-Object Name | Select-Object -Last 1).FullName }
 if (-not $File) { throw 'no backup file given and none in .\backups' }
+$File = (Resolve-Path $File).Path   # gpg needs an absolute path
 $tmp = Join-Path $env:TEMP ('cpaverify' + [guid]::NewGuid().ToString('N'))
 $gh = Join-Path $tmp 'gnupg'; New-Item -ItemType Directory -Force $gh | Out-Null
 try {
