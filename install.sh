@@ -13,6 +13,7 @@
 #  6. Tailscale with SSH (TS_AUTHKEY env, or existing state)
 #  7. optional: encrypted daily backup to Cloudflare R2 (needs R2_* env vars, see box/backup/setup-backup.sh)
 #  8. boot-services.sh + selfcheck.sh
+#  9. bot-screen clipboard fix (x11vnc wrapper, see box/desktop/x11vnc-clipboard-fix.sh; opt-out BOX_X11VNC_CLIPBOARD_FIX=0)
 # Entry point for bots: AGENTS.md / skills/cpa-box-setup/SKILL.md
 set -euo pipefail
 R="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -21,7 +22,7 @@ while [ $# -gt 0 ]; do case "$1" in
   --reset-config) RESET=1;; --no-plugins) PLUGINS=0; NOSKIP+=("$1");; --no-tunnel) TUNNEL=0; NOSKIP+=("$1");;
   --no-tailscale) TSC=0; NOSKIP+=("$1");; --no-start) START=0;;
   --with-backup) BACKUP=1; PUB=${2:-}; [ -n "$PUB" ] && [ "${PUB#--}" = "$PUB" ] && shift || PUB="";;
-  -h|--help) sed -n '2,17p' "$0"; exit 0;; *) echo "unknown option $1" >&2; exit 2;; esac; shift; done
+  -h|--help) sed -n '2,18p' "$0"; exit 0;; *) echo "unknown option $1" >&2; exit 2;; esac; shift; done
 [ $BACKUP = 1 ] || NOSKIP+=(--no-backup)
 [ "$(uname -s)" = Linux ] || { echo "only Linux is supported" >&2; exit 1; }
 for c in curl tar openssl sed; do command -v "$c" >/dev/null || { echo "missing $c" >&2; exit 1; }; done
@@ -61,5 +62,6 @@ if [ $BACKUP = 1 ]; then
   bash "$R/box/backup/setup-backup.sh" ${PUB:+"$PUB"} --now || echo "WARNING: backup setup failed; fix and re-run $BIN/setup-backup.sh"
 fi
 "$BOOT_SERVICES" || true   # ensures everything else (swap, apt, watchdogs, backup scheduler) is up
+if [ "${BOX_X11VNC_CLIPBOARD_FIX:-1}" != 0 ]; then bash "$BIN/x11vnc-clipboard-fix.sh" --restart || echo "WARNING: x11vnc clipboard fix failed"; fi
 echo; "$BIN/selfcheck.sh" "${NOSKIP[@]}" || true
 echo; echo "next: $CPA_DIR/claude-login.sh start  |  $BIN/selfcheck.sh  |  $CPA_DIR/status.sh"

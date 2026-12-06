@@ -29,6 +29,8 @@ CF_HOSTNAME=api.example.com TS_HOSTNAME=cpa-box TS_AUTHKEY=tskey-... ./install.s
 ~/cli-proxy-api/cf-setup.sh setup
 ~/cpa-box-bin/selfcheck.sh --no-backup
 ```
+bot 屏幕剪贴板修复：安装时会放一个 `x11vnc` 包装（`box/desktop/x11vnc-clipboard-fix.sh`），解决平台每 5 秒的健康检查导致非主屏复制粘贴失效的问题，开机自动复查；`box.env` 里设 `BOX_X11VNC_CLIPBOARD_FIX=0` 可关闭。
+
 可选参数：`--no-tunnel` `--no-tailscale` `--no-plugins` `--with-backup <公钥.asc>` `--no-start` `--reset-config`。
 所有设置在 `~/.config/cpa-box/box.env`（模板见 `box/box.env.example`，仓库/分支都能改）。
 
@@ -95,6 +97,9 @@ One-shot deployment of CLIProxyAPI on a Grok Bot box: CPA and its management pan
 (branch `dev`), the plugins `cpa-key-billing`, `claude-keep-rolling`, `claude-cache-keepalive` and
 `usage-dashboard-zduu` all built from the foxelcv forks' source, watchdogs with boot autostart, a Cloudflare named tunnel, Tailscale
 with SSH, and an optional daily gpg-encrypted backup to Cloudflare R2 (the private key stays on the owner's PC).
+
+It also installs an x11vnc wrapper (`box/desktop/x11vnc-clipboard-fix.sh`, re-ensured on boot, opt-out
+`BOX_X11VNC_CLIPBOARD_FIX=0`) so bot-screen copy/paste works despite the platform's 5s RFB health probe.
 
 Bots: follow `skills/cpa-box-setup/SKILL.md` (operations: `skills/cpa-box-ops/SKILL.md`).
 Manual: `CF_HOSTNAME=... TS_AUTHKEY=... ./install.sh`, then `~/cli-proxy-api/cf-setup.sh setup` after the Cloudflare
