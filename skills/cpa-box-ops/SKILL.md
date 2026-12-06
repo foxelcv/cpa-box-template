@@ -68,14 +68,16 @@ out of that dir, and if the log shows no `hot reloaded plugin_id=<id>`, make a h
 `plugins.configs.<id>` block (back up config.yaml first). Check `active_version=` in `logs/main.log`.
 
 ## Backup (optional, R2)
-- `$D/backup.sh`: snapshot of config, auths (incl. `kv.db`), plugins + plugin DBs (sqlite `.backup`) and plugin state JSON, usage statistics,
-  secrets (except the R2 token and gpg dir), cloudflared, tailscale state; `MANIFEST.sha256`; gpg-encrypted to the
-  owner's public key; uploads `daily/`, Sunday `weekly/`, `latest.tar.gz.gpg`; retention 7 daily / 28 days weekly.
+- `$D/backup.sh`: data only - config.yaml, auths (incl. `kv.db`), plugin DBs (sqlite `.backup`) and plugin state JSON,
+  usage statistics, secrets (except the R2 token and gpg dir), cloudflared (tunnel credentials), `~/.cli-proxy-api`,
+  `box.env` and `VERSIONS` (what was running); no logs, request-audit, binaries, plugin .so, panel or scripts (those
+  come from git). `MANIFEST.sha256`; gpg-encrypted to the owner's public key; uploads `${R2_PREFIX}daily/`, Sunday
+  `weekly/`, `latest.tar.gz.gpg`; retention 7 daily / 28 days weekly.
 - `$D/backup-scheduler.sh`: every 5 min, runs once a day after `BACKUP_HOUR` (catch-up if the box was off), retries 1h
   after a failure. Stop: `touch $D/.backup-scheduler-stopped`. State: `$D/logs/backup-state.json`.
 - Rotate the R2 token or the key: re-run `~/cpa-box-bin/setup-backup.sh [new-public.asc]` with the new env vars.
-- Restore: on the owner's PC `windows/download-cpa-backup.cmd`, then `verify-cpa-backup.ps1 -File <x.gpg> -KeepTo D:\restore`;
-  copy `cpa-data/` back to a box with `$D/stop-all.sh` first, then `start-watchdog.sh`.
+- Restore (same box or a new one): see `skills/cpa-box-setup/SKILL.md` section "Restore onto a new box";
+  the box side is `~/cpa-box-bin/restore.sh <cpa-data dir | tar.gz> [--no-tunnel]`.
 
 ## Uninstall
 `~/cpa-box-template/uninstall.sh` (dry run) · `--yes` (stop + remove boot hook) · `--yes --purge` (also deletes CPA_DIR/TS_DIR incl. secrets).

@@ -1,12 +1,17 @@
 #!/usr/bin/env bash
 # Encrypted CPA data backup to Cloudflare R2.
-# Contents: config.yaml, secrets/ (minus backup creds), auths/, key-billing DB (online
-# snapshot), usage-statistics/, plugin .so files, keepalive settings, cloudflared/.
-# Not included: logs, deploy-backups, src, bin. Encrypted with a public key; the
-# private key and its passphrase exist only on the owner's own PC (see windows/).
+# Data only: config.yaml (keys, credential groups), secrets/ (minus backup creds), auths/,
+# key-billing DB (online snapshot), usage-statistics/, plugin state JSON, keepalive settings,
+# cloudflared/ (tunnel credentials), ~/.cli-proxy-api, box.env (no secrets) and VERSIONS
+# (the commits/builds that were running). Not included: logs, request-audit, bin, plugin .so,
+# panel, scripts - those are rebuilt from git by install.sh (pin with VERSIONS, see restore.sh).
+# Encrypted with a public key; the private key and its passphrase exist only on the owner's
+# own PC (see windows/).
 set -Eeuo pipefail
 CPA_DIR=$(cd "$(dirname "$0")" && pwd)
-BOX_ENV="${CPA_BOX_ENV:-$HOME/.config/cpa-box/box.env}"; [ -f "$BOX_ENV" ] && . "$BOX_ENV"
+BOX_ENV="${CPA_BOX_ENV:-$HOME/.config/cpa-box/box.env}"
+[ -f "$BOX_ENV" ] || BOX_ENV="$HOME/.config/grokbot-cpa/box.env"   # older installs
+[ -f "$BOX_ENV" ] && . "$BOX_ENV"
 export TZ=${LOG_TZ:-Asia/Shanghai}
 LOG=$CPA_DIR/logs/backup.log
 STATE=$CPA_DIR/logs/backup-state.json
@@ -40,7 +45,6 @@ mkdir -p "$stage/plugins" "$stage/auths"
 KB=plugins/cpa-key-billing-state-v1.db
 [ -f "$CPA_DIR/$KB" ] && snap "$CPA_DIR/$KB" "$stage/$KB"
 tar -C "$CPA_DIR" -cf - auths | tar -C "$stage" -xf -
-cp -a "$CPA_DIR/plugins/linux" "$stage/plugins/" 2>/dev/null || true
 cp -a "$CPA_DIR"/plugins/*.json "$stage/plugins/" 2>/dev/null || true   # plugin state files, e.g. claude-keep-rolling-state.json
 [ -d "$CPA_DIR/usage-statistics" ] && tar -C "$CPA_DIR" --exclude '.writer.lock' -cf - usage-statistics | tar -C "$stage" -xf -
 tar -C "$CPA_DIR" --exclude 'secrets/r2-backup.env' --exclude 'secrets/gnupg' --exclude 'secrets/backup-key.fpr' -cf - secrets | tar -C "$stage" -xf -
@@ -52,6 +56,18 @@ import sqlite3, sys
 r = sqlite3.connect(sys.argv[1]).execute("pragma integrity_check").fetchone()[0]
 sys.exit(0 if r == "ok" else f"key-billing snapshot integrity: {r}")
 PY
+# per-site settings (no secrets by design; lines that look like secrets are dropped anyway)
+[ -f "$BOX_ENV" ] && grep -viE '^[A-Z_]*(KEY|SECRET|TOKEN|PASS)[A-Z_]*=' "$BOX_ENV" > "$stage/box.env" || true
+# what was running, so a restore can rebuild the same code (restore.sh prints it)
+{ rev() { git -C "$1" rev-parse --short=12 HEAD 2>/dev/null || echo "?"; }
+  echo "cpa_version=$(cat "$CPA_DIR/VERSION" 2>/dev/null || echo "?")"
+  echo "cpa_src=${CPA_SOURCE_REPO:-?}@$(rev "${CPA_SRC_DIR:-$HOME/build/cpa}")"
+  echo "cpa_bin_sha256=$(sha256sum "$CPA_DIR/bin/cli-proxy-api" 2>/dev/null | cut -c1-16)"
+  echo "panel_src=${PANEL_REPO:-?}@$(rev "${PANEL_SRC_DIR:-$HOME/build/panel}")"
+  for d in "${PLUGIN_SRC_DIR:-$HOME/build/plugins}"/*/; do [ -d "$d/.git" ] && echo "plugin_src_$(basename "$d")=$(git -C "$d" remote get-url origin 2>/dev/null)@$(rev "$d")"; done
+  for f in "$CPA_DIR"/plugins/linux/*/*.so; do [ -f "$f" ] && echo "plugin_so=$(basename "$f") $(sha256sum "$f" | cut -c1-16)"; done
+  echo "store_plugins=${CPA_STORE_PLUGINS:-}"
+} > "$stage/VERSIONS" 2>/dev/null || true
 (cd "$stage" && find . -type f ! -name MANIFEST.sha256 -print0 | sort -z | xargs -0 sha256sum > MANIFEST.sha256)
 echo "created=$ts host=$(hostname) cpa=$(curl -s -m3 -o /dev/null -w '%header{x-cpa-version}' http://127.0.0.1:${CPA_PORT:-8317}/ || true)" > "$stage/BACKUP-INFO"
 

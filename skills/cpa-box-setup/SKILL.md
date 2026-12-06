@@ -76,6 +76,27 @@ What `install.sh` does, in order:
    (`~/cli-proxy-api/secrets/client-api-key`, show it only if asked), the management secret file, the selfcheck summary,
    and with backup: the first archive name and that restores happen on their PC with `windows/download-cpa-backup.cmd`.
 
+## Restore onto a new box (disaster recovery)
+Use when a site's box is gone and its data has to come back from an R2 backup. Which site and which backup to use is
+decided by the user at that time; ask if it is not clear. Code always comes from git; only data comes from the backup.
+1. **Install without a new tunnel:** step 2 above with the site's `CF_HOSTNAME`, a new or the old `TS_HOSTNAME`, and
+   `--no-tunnel` (the tunnel credentials come from the backup; do not run `cf-setup.sh login`). No backup yet.
+   To rebuild the exact code that was running, set `CPA_SOURCE_REF` / `PLUGIN_*_REF` / `PANEL_REF` in box.env from the
+   backup's `VERSIONS` (`cpa_version` ends in `-g<commit>`) and re-run `install.sh` or `install-plugins.sh`; otherwise dev.
+2. **Decrypt on the owner's PC** (the private key never comes to the box): in the `windows/` folder
+   `download-cpa-backup.ps1 [-Prefix <site>/] [-Name cpa-YYYYMMDD-HHMM.tar.gz.gpg]`, then
+   `verify-cpa-backup.ps1 -File <that file> -KeepTo <folder>`; pack `<folder>\cpa-data` as a `.tar.gz` and get it to the
+   box (upload in chat, or scp/`tailscale file cp` over the tailnet). It contains credentials: delete the plain copies on
+   the PC and the box after the restore.
+3. **Restore, tunnel off first:** `~/cpa-box-bin/restore.sh <file.tar.gz> --no-tunnel --yes`. It checks the manifest,
+   saves the current data to `~/backup/pre-restore-*`, puts the data back, starts CPA and runs selfcheck. Check: keys
+   work (`/v1/models` with a client key), credentials listed in the panel, key-billing keys and usage present.
+4. **Switch traffic:** make sure the old box is really down (two connectors on one tunnel both take traffic), then
+   `rm ~/cli-proxy-api/.tunnel-disabled` (the watchdog starts cloudflared within a minute) and check
+   `https://<host>/` answers. DNS does not change.
+5. **Backup again:** set the site's `R2_PREFIX` in box.env, then `setup-backup.sh <public.asc> --now` as in step 2.
+   Tailscale needs a new auth key (its state is not in the backup).
+
 ## Boot autostart (how it works, no action needed)
 A Grok Bot box has no systemd/cron and XDG autostart does not fire. The chain is: bot wakes, first agent Shell runs
 `bash -ilc`, `~/.profile`/`~/.bashrc` contain the marked `cpa-box boot hook` block, which launches `~/boot-services.sh`

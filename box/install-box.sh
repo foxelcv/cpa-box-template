@@ -25,7 +25,7 @@ install -m 644 "$R/box/cpa/resolve-edge.py" "$CPA_DIR/cloudflared/resolve-edge.p
 for f in "$R"/box/tailscale/*.sh; do install -m 755 "$f" "$TS_DIR/"; done; chmod 644 "$TS_DIR/lib.sh"
 install -m 755 "$R/box/boot-services.sh" "$BOOT_SERVICES"; install -m 755 "$R/box/cpa-bootstrap.sh" "$CPA_BOOTSTRAP"
 install -m 755 "$R/box/cpa/cpa-acct.py" "$BIN/cpa-acct"; install -m 644 "$R/box/cpa/cpa-acct.example.yaml" "$BIN/cpa-acct.example.yaml"
-for f in "$R"/box/selfcheck.sh "$R"/box/install-hooks.sh "$R"/box/backup/setup-backup.sh "$R"/box/backup/backup.sh "$R"/box/backup/backup-scheduler.sh; do install -m 755 "$f" "$BIN/"; done
+for f in "$R"/box/selfcheck.sh "$R"/box/install-hooks.sh "$R"/box/backup/setup-backup.sh "$R"/box/backup/backup.sh "$R"/box/backup/backup-scheduler.sh "$R"/box/backup/restore.sh; do install -m 755 "$f" "$BIN/"; done
 # system packages are not persistent: install now, boot-services.sh re-ensures them on every start
 miss=""; for p in $BOOT_APT_PKGS; do dpkg -s "$p" >/dev/null 2>&1 || dpkg -s "${p}t64" >/dev/null 2>&1 || miss="$miss $p"; done
 # shellcheck disable=SC2086

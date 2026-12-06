@@ -57,8 +57,19 @@ cpa-acct verify    # 查白名单缺失、note 格式、缺订阅日期
    然后 `install.sh --with-backup cpa-backup-public.asc`（已部署的机器可单独跑 `~/cpa-box-bin/setup-backup.sh`）。
 4. 每天 `BACKUP_HOUR`（默认 4 点，`LOG_TZ` 时区）后自动备份；关机错过会补跑；保留 7 天每日 + 4 周每周。
 5. 下载与校验：在 `windows/` 里把 `r2.local.env.example` 复制为 `r2.local.env` 填好（只读令牌即可），双击
-   `download-cpa-backup.cmd`，会下载最新备份、解密并逐个文件校验。恢复时用
-   `verify-cpa-backup.ps1 -File <文件> -KeepTo D:\restore` 保留解密后的数据。
+   `download-cpa-backup.cmd`，会下载最新备份、解密并逐个文件校验。恢复见下一节。
+6. 备份只放数据：config.yaml（key 和凭证分组）、`auths/`、key-billing 数据库、调用统计、`secrets/`、隧道凭据、插件状态 JSON、
+   `box.env` 和 `VERSIONS`（当时运行的版本）。不放日志、请求审计、程序、插件 .so、面板和脚本，这些都从 git 重新编译。
+
+## 恢复到新机器
+
+机器整个没了时，代码从 git 装，数据从备份回来，隧道沿用原来的，不改 DNS。用哪个站点、哪一天的备份，恢复时再指定。
+1. 新开一个 bot，按上面部署，但加 `--no-tunnel`（隧道凭据从备份来）。要和原来版本完全一致，按备份里 `VERSIONS` 设好 box.env 里的各个 `*_REF`。
+2. 在你自己的电脑上下载并解密：`download-cpa-backup.ps1 -Prefix <站点>/`，再 `verify-cpa-backup.ps1 -File <文件> -KeepTo <目录>`，
+   把 `<目录>\cpa-data` 打成 tar.gz 交给新机器（聊天上传或经 Tailscale 传）。私钥不离开你的电脑；里面有凭证，用完删掉明文副本。
+3. 新机器上：`~/cpa-box-bin/restore.sh <文件.tar.gz> --no-tunnel --yes`，确认 key、凭证、调用数据都在。
+4. 确认旧机器已停，`rm ~/cli-proxy-api/.tunnel-disabled` 打开隧道。
+5. box.env 设好该站的 `R2_PREFIX`，跑 `setup-backup.sh` 重新开备份；Tailscale 需要新的 auth key。
 
 ## 保活告警唤醒（可选）
 

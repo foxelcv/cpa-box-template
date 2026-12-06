@@ -4,7 +4,9 @@
 # catches up at the next check. After a failure it waits 1 hour before retrying.
 # Launched at boot by ~/boot-services.sh. Stop: touch .backup-scheduler-stopped (and kill the pid in logs/.backup-scheduler.pid).
 D="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-BOX_ENV="${CPA_BOX_ENV:-$HOME/.config/cpa-box/box.env}"; [ -f "$BOX_ENV" ] && . "$BOX_ENV"
+BOX_ENV="${CPA_BOX_ENV:-$HOME/.config/cpa-box/box.env}"
+[ -f "$BOX_ENV" ] || BOX_ENV="$HOME/.config/grokbot-cpa/box.env"   # older installs
+[ -f "$BOX_ENV" ] && . "$BOX_ENV"
 export TZ=${LOG_TZ:-Asia/Shanghai}; mkdir -p "$D/logs"
 exec 7>"$D/logs/.backup-scheduler.lock"; flock -n 7 || exit 0
 echo $$ > "$D/logs/.backup-scheduler.pid"
