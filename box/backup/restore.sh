@@ -63,6 +63,7 @@ rm -f "$CPA_DIR"/plugins/*.db-wal "$CPA_DIR"/plugins/*.db-shm
 for f in "$D"/plugins/*.db "$D"/plugins/*.json; do [ -f "$f" ] && cp -a "$f" "$CPA_DIR/plugins/"; done
 [ -d "$D/usage-statistics" ] && { rm -rf "$CPA_DIR/usage-statistics"; cp -a "$D/usage-statistics" "$CPA_DIR/"; }
 [ -f "$D/usage-core/usage-statistics.db" ] && { mkdir -p "$CPA_DIR/usage-core"; cp -a "$D/usage-core/usage-statistics.db" "$CPA_DIR/usage-core/"; }
+[ -f "$D/usage-core/machine-traffic.db" ] && { mkdir -p "$CPA_DIR/usage-core"; cp -a "$D/usage-core/machine-traffic.db" "$CPA_DIR/usage-core/"; }
 [ -d "$D/cloudflared" ] && { rm -rf "$CPA_DIR/cloudflared"; cp -a "$D/cloudflared" "$CPA_DIR/"; }
 for f in "$D"/claude-cache-keepalive.*.json; do [ -f "$f" ] && cp -a "$f" "$CPA_DIR/"; done
 [ -d "$D/home-dot-cli-proxy-api" ] && { mkdir -p "$HOME/.cli-proxy-api"; cp -a "$D/home-dot-cli-proxy-api/." "$HOME/.cli-proxy-api/"; }
