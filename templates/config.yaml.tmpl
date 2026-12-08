@@ -55,6 +55,20 @@ plugins:
       storage_enabled: true
       models_dev_prices_enabled: true
 
+# Claude client policy (ADR-005). Both features are compiled in and default OFF; leave this
+# commented unless rolling out. Hot-reloads. Gray per account first instead of flipping globally:
+# PATCH /v0/management/auth-files/fields {name, sdk_entrypoint_rewrite: off|label|full|inherit}.
+# upstream:
+#   claude:
+#     sdk-entrypoint-rewrite:
+#       mode: "off"            # off | label | full
+#       # entrypoints: ["sdk-ts", "sdk-cli"]
+#     client-gate:
+#       claude-code-only: false
+#       blocked-clients:
+#         openclaw: false
+#         t3-code: false       # check key-billing user_agent for T3 Code users before enabling
+
 routing:
   session-affinity: true
   session-affinity-ttl: "6h"
