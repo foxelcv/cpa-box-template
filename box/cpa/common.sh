@@ -32,8 +32,14 @@ http_ok()     { [ "$(curl -s -m 4 -o /dev/null -w '%{http_code}' "http://$CPA_HO
 CF_BIN=$CPA_DIR/bin/cloudflared
 CF_CONFIG=$CPA_DIR/cloudflared/config.yml
 CF_PIDFILE=$CPA_DIR/tunnel.pid
-CF_TUNNEL=${CF_TUNNEL:-cpa}
 CF_HOSTNAME=${CF_HOSTNAME:-}
+# site slug from the hostname (cc.example.com -> cc-example-com): default for CF_TUNNEL / TS_HOSTNAME / R2_PREFIX,
+# so a new site never lands on another site's tunnel, tailnet name or backup folder (incidents 2026-12-03/07/08)
+site_slug() { printf '%s' "${1:-$CF_HOSTNAME}" | tr 'A-Z.' 'a-z-' | tr -cd 'a-z0-9-'; }
+if [ -z "${CF_TUNNEL:-}" ]; then
+  CF_TUNNEL=$(sed -n 's/^tunnel:[[:space:]]*//p' "$CF_CONFIG" 2>/dev/null | head -1)   # existing box: the tunnel it runs
+  [ -n "$CF_TUNNEL" ] || { [ -n "$CF_HOSTNAME" ] && CF_TUNNEL="cpa-$(site_slug)"; }
+fi
 CF_METRICS=127.0.0.1:20241
 tunnel_running() { pidfile_is "$CF_PIDFILE" "^$CF_BIN "; }
 tunnel_ready()   { curl -s -m 3 -o /dev/null -w '%{http_code}' "http://$CF_METRICS/ready" | grep -q 200; }

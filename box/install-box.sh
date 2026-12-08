@@ -10,9 +10,24 @@ CFG="${CPA_BOX_ENV:-$HOME/.config/cpa-box/box.env}"
 mkdir -p "${CFG%/*}"
 if [ ! -f "$CFG" ]; then
   cp "$R/box/box.env.example" "$CFG"
+  # KEY="value", keeping the trailing comment; safe for any value (a failed hand sed once left CF_TUNNEL=cpa)
+  setkv() { K="$1" V="$2" python3 -c '
+import os, re, sys
+p = sys.argv[1]; k = os.environ["K"]; v = os.environ["V"].replace("\\", "\\\\").replace("\"", "\\\"")
+s = open(p, encoding="utf-8").read()
+s, n = re.subn(r"(?m)^" + re.escape(k) + r"=(\"[^\"]*\"|\S*)", lambda m: k + "=\"" + v + "\"", s, count=1)
+s = s if n else s + "\n" + k + "=\"" + v + "\"\n"
+open(p, "w", encoding="utf-8").write(s)' "$CFG"; }
   for v in CPA_DIR CPA_PORT CF_TUNNEL CF_HOSTNAME TS_DIR TS_HOSTNAME TS_SSH LOG_TZ CPA_BUILD CPA_SOURCE_REPO CPA_SOURCE_REF \
-    PANEL_REPO PANEL_REF PLUGIN_KEY_BILLING_REF PLUGIN_KEEP_ROLLING_REF PLUGIN_CACHE_KEEPALIVE_REF BACKUP_HOUR BOOT_SWAP_SIZE; do
-    [ -n "${!v:-}" ] && sed -i -E "s#^$v=.*#$v=\"${!v}\"#" "$CFG"; done
+    PANEL_REPO PANEL_REF PLUGIN_KEY_BILLING_REF PLUGIN_KEEP_ROLLING_REF PLUGIN_CACHE_KEEPALIVE_REF BACKUP_HOUR BOOT_SWAP_SIZE R2_PREFIX; do
+    [ -n "${!v:-}" ] && setkv "$v" "${!v}"; done
+  # per-site names written out explicitly, unique per site: tunnel, tailnet name, backup folder
+  if [ -n "${CF_HOSTNAME:-}" ]; then slug=$(printf '%s' "$CF_HOSTNAME" | tr 'A-Z.' 'a-z-' | tr -cd 'a-z0-9-')
+    [ -n "${CF_TUNNEL:-}" ] || setkv CF_TUNNEL "cpa-$slug"
+    [ -n "${TS_HOSTNAME:-}" ] || setkv TS_HOSTNAME "cpa-$slug"
+    [ -n "${R2_PREFIX:-}" ] || setkv R2_PREFIX "$slug/"
+  fi
+  grep -E '^(CF_HOSTNAME|CF_TUNNEL|TS_HOSTNAME|R2_PREFIX)=' "$CFG" | sed 's/ *#.*//'
   echo "created $CFG"
 fi
 # shellcheck disable=SC1090

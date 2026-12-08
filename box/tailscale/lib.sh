@@ -4,7 +4,7 @@ BOX_ENV="${CPA_BOX_ENV:-$HOME/.config/cpa-box/box.env}"; [ -f "$BOX_ENV" ] && . 
 D=${TS_DIR:-$HOME/tailscale}
 TS=$D/tailscale; TSD=$D/tailscaled; SOCK=$D/tailscaled.sock; PIDFILE=$D/tailscaled.pid
 STATE=$D/tailscaled.state; BACKUP=$D/state-backup.json; KEY=$D/authkey
-LOG=$D/tailscaled.log; ELOG=$D/ensure-up.log; WLOG=$D/watchdog.log; HOST=${TS_HOSTNAME:-cpa-box}
+LOG=$D/tailscaled.log; ELOG=$D/ensure-up.log; WLOG=$D/watchdog.log; HOST=${TS_HOSTNAME:-}; [ -n "$HOST" ] || { [ -n "${CF_HOSTNAME:-}" ] && HOST="cpa-$(printf '%s' "$CF_HOSTNAME" | tr 'A-Z.' 'a-z-' | tr -cd 'a-z0-9-')" || HOST=cpa-box; }
 RESUME_STATE=$D/.resume.state; LAST_RESUME=$D/.last_resume
 MIN_KILL_AGE=${MIN_KILL_AGE:-60}  # never kill a tailscaled younger than this (s, uptime-based) unless forced: a fresh
                                   # daemon needs ~40-60s to get from NoState to Running here (seen 2026-10-17 02:17)

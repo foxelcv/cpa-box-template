@@ -54,6 +54,12 @@ if [ -z "${SKIP[tunnel]:-}" ]; then echo "== Cloudflare tunnel"
   chk "cloudflared config ($CF_CONFIG)" test -s "$CF_CONFIG"
   chk "tunnel process running" tunnel_running
   chk "tunnel connection registered" tunnel_ready
+  tid=$(sed -n 's/^tunnel:[[:space:]]*//p' "$CF_CONFIG" 2>/dev/null | head -1)
+  if [ -n "$tid" ] && [ -s "$CPA_DIR/secrets/cf-cert.pem" ]; then
+    nc=$(timeout 30 "$CF_BIN" --origincert "$CPA_DIR/secrets/cf-cert.pem" tunnel info -o json "$tid" 2>/dev/null | jq '[.conns[]?] | length' 2>/dev/null)
+    case "$nc" in ''|0) warn "tunnel connectors: could not read";; 1) ok "tunnel $tid used by this box only";;
+      *) bad "tunnel $tid has $nc connectors: another box runs the same tunnel (traffic is split, see cf-setup.sh)";; esac
+  fi
   if [ -n "${CF_HOSTNAME:-}" ]; then c=$(code "https://$CF_HOSTNAME/v1/models" "$KEY" 20)
     case "$c" in 200|401) ok "public https://$CF_HOSTNAME/v1/models HTTP $c";; *) bad "public https://$CF_HOSTNAME/v1/models HTTP $c";; esac
   else bad "CF_HOSTNAME not set"; fi
@@ -64,12 +70,16 @@ if [ -z "${SKIP[tailscale]:-}" ]; then echo "== Tailscale"
   s=$(sudo -n timeout 10 "$TS_DIR/tailscale" --socket="$TS_DIR/tailscaled.sock" debug prefs 2>/dev/null | jq -r .RunSSH 2>/dev/null)
   if [ "${TS_SSH:-1}" = 1 ]; then [ "$s" = true ] && ok "tailscale SSH enabled" || bad "tailscale SSH not enabled"; fi
   chk "tailscale watchdog running" lock_held "$TS_WD_LOCK"
+  want=${TS_HOSTNAME:-}; [ -n "$want" ] || { [ -n "${CF_HOSTNAME:-}" ] && want="cpa-$(site_slug)"; }
+  got=$(printf '%s' "$j" | jq -r '.Self.DNSName // ""' 2>/dev/null | cut -d. -f1)
+  [ -z "$want" ] || [ -z "$got" ] || [ "$got" = "$want" ] || warn "tailnet name is '$got', not '$want': another device already uses '$want' (set a unique TS_HOSTNAME)"
   chk "tailscale state persisted" sudo -n test -s "$TS_DIR/tailscaled.state"
 fi
 if [ -z "${SKIP[backup]:-}" ] && [ -x "$CPA_DIR/backup.sh" ]; then echo "== backup (R2)"
   chk "backup scheduler running" lock_held "$CPA_DIR/logs/.backup-scheduler.lock"
   chk "backup credentials (secrets/r2-backup.env)" test -s "$CPA_DIR/secrets/r2-backup.env"
   chk "backup public key imported" test -s "$CPA_DIR/secrets/backup-key.fpr"
+  [ -n "${R2_PREFIX:-}" ] && ok "backup folder R2_PREFIX=$R2_PREFIX" || bad "R2_PREFIX empty: backups would mix with other sites (setup-backup.sh sets it)"
   if [ -s "$CPA_DIR/logs/backup-state.json" ]; then
     [ "$(jq -r .ok "$CPA_DIR/logs/backup-state.json")" = true ] && [ "$(file_age "$CPA_DIR/logs/backup-state.json")" -lt 180000 ] \
       && ok "last backup ok: $(jq -r '.name + " " + .at' "$CPA_DIR/logs/backup-state.json")" || bad "last backup failed or older than 2 days (logs/backup.log)"

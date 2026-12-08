@@ -24,7 +24,7 @@ Default = **CPA + Tailscale** (with the Cloudflare tunnel). The R2 backup is **o
 | Ask | Goes to |
 |---|---|
 | Public hostname for CPA, e.g. `api.example.com` (its zone must be in their Cloudflare account) | `CF_HOSTNAME` |
-| Tailnet device name (default `cpa-box`) | `TS_HOSTNAME` |
+| Tailnet device name (default `cpa-<hostname slug>`; must not already exist in the tailnet) | `TS_HOSTNAME` |
 | Want the daily encrypted R2 backup? (default no) | `--with-backup` |
 
 Then the secret card(s):
@@ -47,6 +47,16 @@ CF_HOSTNAME=<host> TS_HOSTNAME=<name> TS_AUTHKEY="$TS_AUTHKEY" \
   ./install.sh --with-backup /path/to/cpa-backup-public.asc
 ```
 Skip flags only if the user asks: `--no-tunnel --no-tailscale --no-plugins`.
+
+**Per-site names must be unique** across the Cloudflare account, the tailnet and the R2 bucket. Leave `CF_TUNNEL`,
+`TS_HOSTNAME` and `R2_PREFIX` empty and they are derived from `CF_HOSTNAME` (`cc.example.com` -> tunnel and device
+`cpa-cc-example-com`, backup folder `cc-example-com/`); install.sh writes them into box.env and prints them. Before
+`cf-setup.sh setup`, check `grep -E '^(CF_TUNNEL|TS_HOSTNAME|R2_PREFIX)=' ~/.config/cpa-box/box.env`, and never edit
+box.env with a hand-written sed (values sit next to `#` comments). cf-setup.sh refuses a tunnel another box is
+running and a hostname whose DNS already points elsewhere; setup-backup.sh refuses a folder another box already
+fills. Use the override variables (`CF_TUNNEL_REUSE=1`, `CF_DNS_OVERWRITE=1`, `R2_PREFIX_REUSE=1`) only when this box
+takes over that very site (migration with the old box stopped) and the user agreed. In the keepalive webhook setup,
+name the vnckeep notification profile after this site too (`Grok Bot (<TS_HOSTNAME> / <CF_HOSTNAME>)`).
 
 What `install.sh` does, in order:
 1. `~/.config/cpa-box/box.env` from `box/box.env.example`, apt deps, Tailscale static binaries in `~/tailscale`, boot hook.

@@ -20,7 +20,13 @@ trap 'log "FAILED at line $LINENO"; echo "{\"ok\":false,\"at\":\"$(date -Isecond
 exec 9>"$CPA_DIR/logs/.backup.lock"; flock -n 9 || { log "skip: another backup is running"; exit 0; }
 
 set -a; . "$CPA_DIR/secrets/r2-backup.env"; set +a
-R2_PREFIX=${R2_PREFIX:-}   # per-site folder in the bucket, e.g. "cc-example/" (box.env); empty = bucket root
+R2_PREFIX=${R2_PREFIX:-}   # per-site folder in the bucket, e.g. "cc-example/" (box.env, set by setup-backup.sh)
+# the bucket is shared by every site and the retention step prunes daily/ weekly/ under the prefix:
+# an empty prefix would mix with (and prune) root-level backups of other sites
+if [ -z "$R2_PREFIX" ] && [ "${R2_ALLOW_BUCKET_ROOT:-0}" != 1 ]; then
+  log "refusing: R2_PREFIX is empty (set it in box.env)"; echo "{\"ok\":false,\"at\":\"$(date -Iseconds)\",\"error\":\"R2_PREFIX empty\"}" > "$STATE"; exit 1
+fi
+case "$R2_PREFIX" in ''|*/) ;; *) R2_PREFIX="$R2_PREFIX/";; esac
 export RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare \
   RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" \
   RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true RCLONE_CONFIG_R2_ACL=private

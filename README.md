@@ -24,7 +24,7 @@ Tailscale auth key（要备份时再要 R2 令牌），中途发你一个 Cloudf
 
 ```bash
 git clone https://github.com/foxelcv/cpa-box-template.git ~/cpa-box-template && cd ~/cpa-box-template
-CF_HOSTNAME=api.example.com TS_HOSTNAME=cpa-box TS_AUTHKEY=tskey-... ./install.sh
+CF_HOSTNAME=api.example.com TS_AUTHKEY=tskey-... ./install.sh   # 隧道名/设备名/备份前缀默认按域名生成：cpa-api-example-com、api-example-com/
 # 首次会打印 Cloudflare 授权链接，授权后：
 ~/cli-proxy-api/cf-setup.sh setup
 ~/cpa-box-bin/selfcheck.sh --no-backup
@@ -33,6 +33,14 @@ bot 屏幕剪贴板修复：安装时会放一个 `x11vnc` 包装（`box/desktop
 
 可选参数：`--no-tunnel` `--no-tailscale` `--no-plugins` `--with-backup <公钥.asc>` `--no-start` `--reset-config`。
 所有设置在 `~/.config/cpa-box/box.env`（模板见 `box/box.env.example`，仓库/分支都能改）。
+
+**每个站点的名字必须唯一**（同一个 Cloudflare 账号 / tailnet / R2 桶里有多台机器时）：`CF_TUNNEL`、`TS_HOSTNAME`、`R2_PREFIX`
+留空时都按 `CF_HOSTNAME` 生成（`cc.example.com` → 隧道 `cpa-cc-example-com`、设备 `cpa-cc-example-com`、备份 `cc-example-com/`）。
+曾经三次踩坑：新站沿用默认隧道名 `cpa`，复用了别的站正在跑的隧道，两台机器分流同一批流量。现在的保护：
+- `cf-setup.sh setup` 发现同名隧道已有其他机器的连接器、本机又没有它的凭证时直接拒绝；确实是迁机接管才用 `CF_TUNNEL_REUSE=1`。
+- 域名已有 DNS 记录且不是本机这条隧道时拒绝覆盖；迁机接管用 `CF_DNS_OVERWRITE=1`。
+- `setup-backup.sh` 拒绝桶根目录，以及"本机从没备份过、但该前缀下已有备份"的情况（多半是别的站）；恢复/迁机接管用 `R2_PREFIX_REUSE=1`。`backup.sh` 在前缀为空时不上传。
+- `selfcheck.sh` 检查隧道连接器是否只有本机、tailnet 名是否被加了 `-2` 后缀、备份前缀是否为空。
 
 ## 新账号开 key（cpa-acct）
 
@@ -54,7 +62,7 @@ cpa-acct verify    # 查白名单缺失、note 格式、缺订阅日期
    生成 `cpa-backup-public.asc`（给 bot）和私钥 + 口令文件（只留在你电脑上，并离线备份一份）。
 2. Cloudflare 后台建一个 R2 桶（如 `cpa-backups`）和一个对该桶有读写权限的 API 令牌。
 3. 让 bot 部署时带上备份：它会用密文卡片要 `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`，问你 endpoint 和桶名，
-   多个站点共用一个桶时，在 `box.env` 里给每个站点设不同的 `R2_PREFIX`（如 `cc-example/`），备份就会放进各自的文件夹，互不覆盖；Windows 端在 `r2.local.env` 里设同样的 `R2_PREFIX`，或者运行时加 `-Prefix`。
+   多个站点共用一个桶：每个站点一个 `R2_PREFIX`（留空时 `setup-backup.sh` 按域名生成并写回 `box.env`，如 `cc-example-com/`），互不覆盖；Windows 端在 `r2.local.env` 里设同样的 `R2_PREFIX`，或者运行时加 `-Prefix`。
    然后 `install.sh --with-backup cpa-backup-public.asc`（已部署的机器可单独跑 `~/cpa-box-bin/setup-backup.sh`）。
 4. 每天 `BACKUP_HOUR`（默认 4 点，`LOG_TZ` 时区）后自动备份；关机错过会补跑；保留 7 天每日 + 4 周每周。
 5. 下载与校验：在 `windows/` 里把 `r2.local.env.example` 复制为 `r2.local.env` 填好（只读令牌即可），双击

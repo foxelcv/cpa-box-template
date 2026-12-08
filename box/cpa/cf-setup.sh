@@ -42,15 +42,41 @@ case "${1:-setup}" in
     for _ in $(seq 1 "${CF_CERT_WAIT:-300}"); do [ -s "$CERT" ] && break; sleep 1; done
     [ -s "$CERT" ] || { echo "no Cloudflare cert yet: run '$0 login' and approve the URL" >&2; exit 1; }
     id=$(cfd tunnel list -o json -n "$CF_TUNNEL" 2>/dev/null | jq -r --arg n "$CF_TUNNEL" '[(. // [])[] | select(.name==$n and (.deleted_at==null or .deleted_at=="0001-01-01T00:00:00Z"))][0].id // empty')
+    # CF_TUNNEL may be a tunnel ID (an existing box without CF_TUNNEL in box.env takes it from config.yml)
+    [ -z "$id" ] && [[ "$CF_TUNNEL" =~ ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$ ]] && id=$CF_TUNNEL
     if [ -z "$id" ]; then
       tmp="$CPA_DIR/cloudflared/.new.json"
       cfd tunnel create --credentials-file "$tmp" "$CF_TUNNEL" >/dev/null || { echo "tunnel create failed" >&2; exit 1; }
       id=$(jq -r .TunnelID "$tmp"); mv -f "$tmp" "$CPA_DIR/cloudflared/$id.json"; echo "created tunnel $CF_TUNNEL ($id)"
-    else echo "reusing tunnel $CF_TUNNEL ($id)"; fi
+    else
+      # a tunnel with live connectors and no credentials on this box belongs to another machine: reusing it would
+      # split that site's traffic between both boxes (the other box answers 404 for hostnames it doesn't know)
+      n=$(cfd tunnel info -o json "$id" 2>/dev/null | jq '[.conns[]?] | length' 2>/dev/null || echo 0)
+      if [ ! -s "$CPA_DIR/cloudflared/$id.json" ] && [ "${n:-0}" -gt 0 ] && [ "${CF_TUNNEL_REUSE:-0}" != 1 ]; then
+        echo "REFUSED: tunnel '$CF_TUNNEL' ($id) is already running on $n connector(s) of another site/box." >&2
+        echo "  Pick a unique name: set CF_TUNNEL in box.env (empty = cpa-$(site_slug)) and re-run." >&2
+        echo "  Only when this box really replaces that site (migration, old box stopped): CF_TUNNEL_REUSE=1 $0 setup" >&2
+        exit 1
+      fi
+      echo "reusing tunnel $CF_TUNNEL ($id)"
+    fi
     cred="$CPA_DIR/cloudflared/$id.json"
     if [ ! -s "$cred" ]; then cfd tunnel token --cred-file "$cred" "$id" >/dev/null || { echo "could not fetch credentials for $id" >&2; exit 1; }; fi
     chmod 600 "$cred"
-    cfd tunnel route dns --overwrite-dns "$id" "$CF_HOSTNAME" 2>&1 | grep -vi token | tail -1
+    # never silently take over a hostname another tunnel serves: overwrite only when this box already routed it
+    # to this tunnel (re-run), or with CF_DNS_OVERWRITE=1 (migration)
+    out=$(cfd tunnel route dns "$id" "$CF_HOSTNAME" 2>&1 | grep -vi token)
+    if printf '%s' "$out" | grep -qi 'already exists'; then
+      mine=0; grep -q "^tunnel: $id\$" "$CF_CONFIG" 2>/dev/null && grep -q "hostname: $CF_HOSTNAME\$" "$CF_CONFIG" 2>/dev/null && mine=1
+      if [ $mine = 1 ] || [ "${CF_DNS_OVERWRITE:-0}" = 1 ]; then
+        out=$(cfd tunnel route dns --overwrite-dns "$id" "$CF_HOSTNAME" 2>&1 | grep -vi token)
+      else
+        echo "REFUSED: a DNS record for $CF_HOSTNAME already exists (another tunnel or server may serve it)." >&2
+        echo "  Check it in the Cloudflare dashboard; to move it to this box: CF_DNS_OVERWRITE=1 $0 setup" >&2
+        exit 1
+      fi
+    fi
+    printf '%s\n' "$out" | tail -1
     CF_TUNNEL_CREDENTIALS_FILE="$cred" "$CPA_DIR/set-tunnel-creds.sh" || exit 1
     "$CPA_DIR/restart-tunnel.sh" || true
     for _ in $(seq 1 30); do tunnel_ready && break; sleep 2; done

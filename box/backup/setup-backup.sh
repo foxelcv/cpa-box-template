@@ -52,6 +52,24 @@ RCLONE_CONFIG=/dev/null RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloud
   RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true \
   "$CPA_DIR/bin/rclone" lsf "r2:$R2_BUCKET" -q >/dev/null || { echo "cannot list r2:$R2_BUCKET (token scope / endpoint / bucket name?)" >&2; exit 1; }
 echo "bucket r2:$R2_BUCKET reachable"
+# 4b. per-site folder: empty R2_PREFIX = <CF_HOSTNAME slug>/ (written to box.env); refuse a folder another box already fills
+if [ -z "${R2_PREFIX:-}" ]; then
+  [ -n "${CF_HOSTNAME:-}" ] || { echo "set R2_PREFIX (e.g. \"cc-example/\") or CF_HOSTNAME in $BOX_ENV: backups never go to the bucket root" >&2; exit 1; }
+  R2_PREFIX="$(printf '%s' "$CF_HOSTNAME" | tr 'A-Z.' 'a-z-' | tr -cd 'a-z0-9-')/"
+  if grep -qE '^R2_PREFIX=("")?([[:space:]]|$)' "$BOX_ENV" 2>/dev/null; then sed -i -E "s|^R2_PREFIX=(\"\")?([[:space:]]\|$)|R2_PREFIX=\"$R2_PREFIX\"\2|" "$BOX_ENV"
+  else printf 'R2_PREFIX="%s"\n' "$R2_PREFIX" >> "$BOX_ENV"; fi
+  grep -q "^R2_PREFIX=\"$R2_PREFIX\"" "$BOX_ENV" || { echo "could not write R2_PREFIX to $BOX_ENV" >&2; exit 1; }
+fi
+case "$R2_PREFIX" in */) ;; *) R2_PREFIX="$R2_PREFIX/";; esac
+if [ ! -s "$CPA_DIR/logs/backup-state.json" ] && [ "${R2_PREFIX_REUSE:-0}" != 1 ] && \
+   RCLONE_CONFIG=/dev/null RCLONE_CONFIG_R2_TYPE=s3 RCLONE_CONFIG_R2_PROVIDER=Cloudflare RCLONE_CONFIG_R2_ACCESS_KEY_ID="$R2_ACCESS_KEY_ID" \
+   RCLONE_CONFIG_R2_SECRET_ACCESS_KEY="$R2_SECRET_ACCESS_KEY" RCLONE_CONFIG_R2_ENDPOINT="$R2_ENDPOINT" RCLONE_CONFIG_R2_NO_CHECK_BUCKET=true \
+   "$CPA_DIR/bin/rclone" lsf "r2:$R2_BUCKET/$R2_PREFIX" -q 2>/dev/null | grep -q .; then
+  echo "REFUSED: r2:$R2_BUCKET/$R2_PREFIX already holds backups and this box has never backed up: it looks like another site's folder." >&2
+  echo "  Set a unique R2_PREFIX in $BOX_ENV. Only when this box takes over that site (restore/migration): R2_PREFIX_REUSE=1 $0 ..." >&2
+  exit 1
+fi
+echo "backup folder r2:$R2_BUCKET/$R2_PREFIX"
 # 5. scripts + scheduler
 install -m 755 "$R/backup.sh" "$R/backup-scheduler.sh" "$CPA_DIR/"
 rm -f "$CPA_DIR/.backup-scheduler-stopped"
