@@ -67,17 +67,6 @@ file only reconfigures the old instance). Copy the build as `plugins/linux/<arch
 out of that dir, and if the log shows no `hot reloaded plugin_id=<id>`, make a harmless edit inside that plugin's
 `plugins.configs.<id>` block (back up config.yaml first). Check `active_version=` in `logs/main.log`.
 
-## Claude client policy (SDK entrypoint rewrite / client gate)
-Both are off by default (`upstream.claude.sdk-entrypoint-rewrite.mode`, `upstream.claude.client-gate`; see the commented
-block in `config.yaml`). Don't turn them on site-wide unasked.
-- Gray per account: `PATCH /v0/management/auth-files/fields` with `{"name":"<auth file>","sdk_entrypoint_rewrite":"label"}`
-  (`off | label | full | inherit`; the account field beats the global mode, hot-reloads). Back up the auth JSON first.
-- Pick accounts from real SDK traffic: key-billing `request_events.user_agent` containing `sdk-ts` / `sdk-cli`.
-- Verify: rewrite logs are Debug only; the one Warn is `outgoing User-Agent was overridden and not rewritten`.
-  Compare failure rate and 5h-quota cost per 1% before/after over the account's usual hours. Roll back = set `off`.
-- Before enabling `blocked-clients.t3-code` / `openclaw`, check who uses them (rejected requests get 403).
-- Smoke-test model: `claude-haiku-4-5-20251001` (the undated alias returns 400).
-
 ## Backup (optional, R2)
 - `$D/backup.sh`: data only - config.yaml, auths (incl. `kv.db`), plugin DBs (sqlite `.backup`) and plugin state JSON,
   usage statistics, secrets (except the R2 token and gpg dir), cloudflared (tunnel credentials), `~/.cli-proxy-api`,
