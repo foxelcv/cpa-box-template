@@ -60,9 +60,10 @@ if [ -x "$TS_DIR/ensure-up.sh" ] && [ ! -f "$TS_DIR/.watchdog-stopped" ] && free
 fi
 # Bot-screen clipboard fix (added 2026-12-06): the platform's ~5s RFB health probe keeps x11vnc from ever creating its
 # clipboard window on secondary bot desktops; an x11vnc wrapper in ~/bin + ~/.local/bin sets X11VNC_AVOID_WINDOWS=never.
-# Re-ensured on every wake (restarts only x11vnc that lack it). Opt-out: BOX_X11VNC_CLIPBOARD_FIX=0 in box.env.
+# Re-ensured on every wake, then a --watch loop (single instance) restarts any x11vnc that lacks it within ~15s. Opt-out: BOX_X11VNC_CLIPBOARD_FIX=0 in box.env.
 CBFIX="${PERSIST_ROOT:-$HOME}/cpa-box-bin/x11vnc-clipboard-fix.sh"
 if [ "${BOX_X11VNC_CLIPBOARD_FIX:-1}" != 0 ] && [ -x "$CBFIX" ]; then
   "${CLEAN_ENV[@]}" setsid -f /bin/bash "$CBFIX" --restart >>"$LOG" 2>&1 </dev/null 9>&-
+  "${CLEAN_ENV[@]}" setsid -f /bin/bash "$CBFIX" --watch >>"$LOG" 2>&1 </dev/null 9>&-
 fi
 exit 0

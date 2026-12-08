@@ -10,10 +10,24 @@
 # How: put an x11vnc wrapper first in PATH (box-x11vnc runs `x11vnc` by name;
 # supervisor respawns use ~/.local/bin, the first start uses ~/bin).
 #
-# Usage: x11vnc-clipboard-fix.sh [--restart]   (--restart reconnects
-# running x11vnc that lack the fix; viewers drop for a few seconds)
+# Usage: x11vnc-clipboard-fix.sh [--restart|--watch]
+#   --restart  reconnect running x11vnc that lack the fix (viewers drop a few s)
+#   --watch    stay running (single instance) and every 15s restart any x11vnc
+#              that lacks the fix, e.g. a bot screen opened after the last wake
+#              whose first start bypassed the wrapper (seen 2026-12-08).
 # Undo:  rm ~/bin/x11vnc ~/.local/bin/x11vnc, then restart x11vnc.
 set -euo pipefail
+if [ "${1:-}" = "--watch" ]; then
+  exec 8>/tmp/x11vnc-clipboard-fix.watch.lock
+  flock -n 8 || { echo "watcher already running"; exit 0; }
+  missing() { for p in $(pgrep -x x11vnc || true); do [ -r /proc/$p/environ ] || continue; tr '\0' '\n' < /proc/$p/environ 2>/dev/null | grep -qx X11VNC_AVOID_WINDOWS=never || return 0; done; [ -x "${HOME:-/home/box}/.local/bin/x11vnc" ] || return 0; return 1; }
+  while :; do
+    if missing; then
+      echo "$(date '+%F %T %Z') watch: x11vnc without fix found"; bash "$0" --restart 8>&- || true
+    fi
+    sleep 15
+  done
+fi
 H=${HOME:-/home/box}
 mkdir -p "$H/bin" "$H/.local/bin"
 cat > "$H/bin/x11vnc" <<'W'
