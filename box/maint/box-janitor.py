@@ -192,6 +192,36 @@ def running(comm_rx, cmd_rx=None):
 NAME_TS = re.compile(r"(20\d\d)-?(\d\d)-?(\d\d)(?:[-_T]?(\d\d)(\d\d)(\d\d)?)?")
 
 
+def _box_zone():
+    try:
+        z = open("/etc/timezone").read().strip()
+        if z:
+            return z
+    except OSError:
+        pass
+    lt = os.path.realpath("/etc/localtime")
+    return lt.split("zoneinfo/", 1)[1] if "zoneinfo/" in lt else "UTC"
+
+
+_NAME_ZONES = []
+try:
+    from zoneinfo import ZoneInfo
+    for _z in dict.fromkeys([_box_zone(), "UTC", os.environ.get("LOG_TZ") or "Asia/Shanghai", "America/Los_Angeles"]):
+        try:
+            _NAME_ZONES.append(ZoneInfo(_z))
+        except Exception:
+            pass
+except ImportError:
+    pass
+
+
+def _name_epochs(y, mo, d, hh, mm, ss):
+    if not _NAME_ZONES:  # very old python: local time, minus a day of slack
+        return [time.mktime((y, mo, d, hh, mm, ss, 0, 0, -1)) + DAY]
+    import datetime
+    return [datetime.datetime(y, mo, d, hh, mm, ss, tzinfo=z).timestamp() for z in _NAME_ZONES]
+
+
 def name_time(name):
     best = 0
     for m in NAME_TS.finditer(name):
@@ -200,9 +230,11 @@ def name_time(name):
             hh, mm, ss = int(m.group(4) or 0), int(m.group(5) or 0), int(m.group(6) or 0)
             if not (1 <= mo <= 12 and 1 <= d <= 31 and hh < 24 and mm < 60 and ss < 60):
                 continue
-            t = time.mktime((y, mo, d, hh, mm, ss, 0, 0, -1))
-            if t <= NOW + DAY:
-                best = max(best, t)
+            # the zone a name was written in is unknown (box clocks differ: UTC, PST, SGT; scripts may force LOG_TZ),
+            # so take the youngest reading over box-local, UTC and LOG_TZ - never older than it really is
+            for t in _name_epochs(y, mo, d, hh, mm, ss):
+                if t <= NOW + DAY:
+                    best = max(best, t)
         except (ValueError, OverflowError):
             pass
     return best
@@ -293,7 +325,8 @@ def last_change(path, files, size, newest, hint=None):
     win = next((w for w in WINDOWS if w[0] <= newest <= w[1]), None)
     est = (nt or win[0]) if win else newest
     old = LEDGER.get(path)
-    if old and old.get("sig") == [files, size] and (win or newest <= old.get("mt", 0) + 1):
+    # a timestamp in the name / git history beats the ledger (older ledger entries may hold a wrong-zone reading)
+    if old and old.get("sig") == [files, size] and (win or newest <= old.get("mt", 0) + 1) and not (win and nt):
         est = min(est, old.get("since", est))
     LEDGER_NEW[path] = {"sig": [files, size], "mt": newest, "since": est}
     return est if win else max(est, nt or 0)
