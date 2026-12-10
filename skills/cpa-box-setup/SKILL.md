@@ -26,6 +26,7 @@ Default = **CPA + Tailscale** (with the Cloudflare tunnel). The R2 backup is **o
 | Public hostname for CPA, e.g. `api.example.com` (its zone must be in their Cloudflare account) | `CF_HOSTNAME` |
 | Tailnet device name (default `cpa-<hostname slug>`; must not already exist in the tailnet) | `TS_HOSTNAME` |
 | Want the daily encrypted R2 backup? (default no) | `--with-backup` |
+| Want the keepalive alert webhook? (default yes) Which monitoring-service account email is this box? | step 4 |
 
 Then the secret card(s):
 - `TS_AUTHKEY`: a Tailscale auth key (admin console, Settings, Keys; reusable recommended so a reset can re-join).
@@ -117,7 +118,19 @@ Tailscale `ensure-up.sh` + its watchdog; the CPA and Tailscale watchdogs relaunc
 reset are rebuilt by `~/cpa-bootstrap.sh`. Check the hook: `~/cpa-box-bin/install-hooks.sh --check`.
 Optional extra: a Grok Bot routine `@every 10m` whose prompt is "run `bash ~/boot-services.sh`; reply only on error".
 
-Optional keepalive alert wake-up: follow `routines/keepalive-alert/README.md` (routine prompt template + webhook
-setup steps; the user's monitoring-service details live on their PC, ask or read them there). Never write the webhook URL or secret into the repo, chat or the user's PC.
+## 4. Keepalive alert webhook (part of setup unless the user says no)
+Follow `routines/keepalive-alert/README.md`. In short:
+1. Find which monitoring-service account (login email) belongs to this box: ask the user, or read the site mapping table
+   in the user's local ops docs on their PC.
+2. **This box's own bot** creates the webhook routine `保活告警 webhook (<CF_HOSTNAME>)` with `routines/keepalive-alert/prompt.md`
+   (`<CF_HOSTNAME>` replaced). If you are that bot (case A), continue: the routine secret is in your box Shell env var.
+   If you are another ops bot (case B), you cannot create it: give the user the filled-in prompt to forward to this box's
+   bot, and ask the user to save that routine's URL + key into a local secret file on their PC (path in the local manual).
+3. Back up the monitoring service's config, create the notification profile `Grok Bot (<TS_HOSTNAME> / <CF_HOSTNAME>)`
+   with the webhook, bind the account to `[new profile, default]`, send a test, and confirm the receipt in the site bot's chat.
+   Exact server, login and commands: the local manual on the user's PC.
+4. Record profile name/id, bound account and routine name in the local ops docs and the activity log.
+Never write the webhook URL or secret into the repo, chat or logs. A local `*.local.txt` secret file on the user's PC is
+allowed for case B only.
 
 Day-2 operations: skill `cpa-box-ops`.

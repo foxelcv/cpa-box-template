@@ -81,10 +81,11 @@ cpa-acct verify    # 查白名单缺失、note 格式、缺订阅日期
 4. 确认旧机器已停，`rm ~/cli-proxy-api/.tunnel-disabled` 打开隧道。
 5. box.env 设好该站的 `R2_PREFIX`，跑 `setup-backup.sh` 重新开备份；Tailscale 需要新的 auth key。
 
-## 保活告警唤醒（可选）
+## 保活告警唤醒（初始化的一步，用户不要时跳过）
 
 你的保活/监控服务在断线、凭证失效时 POST 到 bot 的 routine，bot 被唤醒后自检自愈并回报。
-模板和接入步骤见 `routines/keepalive-alert/`；地址和密钥不进仓库，由你提供或 bot 生成。
+通用流程（含“站点 bot 自己配”和“运维 bot 替别的站点配”两种情况）见 `routines/keepalive-alert/`；
+服务器、登录方式、账户对应关系和具体命令在你电脑上的本地运维手册里。地址和密钥不进仓库、不进聊天。
 
 ## 目录（都在 `$HOME` 下，box 重置后保留）
 
