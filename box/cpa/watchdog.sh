@@ -237,6 +237,11 @@ while true; do
   check_peer "$now"
   if [ $(( now - last_rotate )) -ge 60 ]; then last_rotate=$now
     for f in watchdog.log cpa.out tunnel.log boot.log resume-events.log; do rotate_log "$LOG_DIR/$f" 10485760; done
+    # box-maint (heartbeat / swap log / daily janitor) is relaunched here if it died; opt-out BOX_MAINT=0 / .box-maint-stopped
+    BM="${PERSIST_ROOT:-$HOME}/cpa-box-bin/box-maint.sh"
+    if [ -x "$BM" ] && [ "${BOX_MAINT:-1}" != 0 ] && [ ! -f "$CPA_DIR/.box-maint-stopped" ] && ! lock_held "$LOG_DIR/.box-maint.lock"; then
+      log "box-maint not running - launching it"; "${CLEAN_ENV[@]}" setsid -f /bin/bash "$BM" </dev/null >/dev/null 2>&1 6>&-
+    fi
   fi
 
   # sleep one tick, but wake up the instant our CPA child exits

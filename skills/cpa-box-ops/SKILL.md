@@ -54,6 +54,35 @@ Use `~/cpa-box-bin/cpa-acct` instead of hand-editing the management APIs. It cov
 - After a VM swap the SSH host key changes and the tailnet name may get a `-1` suffix: remove the offline duplicate in
   the Tailscale admin, clients run `ssh-keygen -R <host>`.
 
+## Disk slimming, janitor, swap log (box-maint)
+`/home/box` and `/workspace` are copied back on every VM swap, so keep them small. Build caches live on the
+non-persisted root fs under `/var/tmp/box-cache` (go-build, go-mod, npm, pnpm, bun, pip); `box-janitor.py redirect`
+writes `~/.config/go/env`, `~/.npmrc` `cache=`, `~/.config/pnpm/rc` `store-dir=`, `~/.bunfig.toml`, `~/.config/pip/pip.conf`.
+After a swap the first build re-downloads (go build of CPA ~40 s).
+```bash
+$B/box-janitor.py clean --dry-run   # what would be deleted / kept and why (always read this first)
+$B/box-janitor.py clean             # real run (the daily run does this by itself)
+$B/box-janitor.py report            # sizes + last run
+$B/box-janitor.py redirect [--dry-run]
+~/cpa-box-template/fleet/fleet.sh sites | disk [site..] | clean <site..|all> | history [site..]
+```
+- `box-maint.sh` (started by the `# >>> box-maint >>>` block in `~/boot-services.sh`, relaunched by the watchdog):
+  waits for copy-in, runs `redirect` + `swaplog`, writes `~/.box-heartbeat` every 60 s, logs pauses > 150 s, and runs
+  the janitor once a day after `JANITOR_HOUR` (default 5, `LOG_TZ`), uptime > 10 min, no go/npm/pnpm/bun/pip running.
+- Rules: caches always; CPA `logs/` rotated files and `request-audit/records/*/<day>` older than 7 days (`index.jsonl`
+  never); backups (`*-backups/`, `backup(s)/`, old `rollout-snap/` (newest kept), `*.bak*`/`.prev`/`.orig`/`.old`)
+  untouched > 3 days; installers/packages (.deb/.rpm/.AppImage/versioned archives, `*-installer`) > 3 days; git repos
+  only when clean (incl. untracked), no stash, fetch OK and every branch is on the remote, untouched > 3 days;
+  browser: only pure cache subdirs (Cache, Code Cache, GPUCache, cache2, Crashpad ...) and only while that browser
+  is not running. Never: browser profiles/login data, AdsPower app/profile, `apps/`, `.ssh`, tailscale, secrets, auths,
+  config.yaml, box.env, plugin DBs/state, `.cursor`, `.config` app state, agent-data, reference. `-xdev`, no symlinks.
+- Age after a swap: copy-in may reset mtimes, so ages come from the date in the name, git reflog/commit time, and
+  `$D/logs/janitor-ledger.json` (carries ages across swaps). Anything without proof waits.
+- Logs: `$D/logs/janitor.jsonl` (one line per item), `janitor.log`, `janitor-last.json`; swap/pause history
+  `~/.box-swap-log.jsonl` (copy-in mode/duration, boot stages, downtime, VM change). 114 collects both every minute
+  into `/opt/fleet-ops/{boxes,history}/` and pushes the site list to `~/.config/cpa-box/fleet-sites.json`.
+- Opt out: `BOX_JANITOR=0` (no daily clean) or `BOX_MAINT=0` in box.env; `touch $D/.box-maint-stopped` stops box-maint.
+
 ## Upgrades / rebuilds
 ```bash
 git -C ~/cpa-box-template pull --ff-only && cd ~/cpa-box-template && bash box/install-box.sh   # refresh scripts

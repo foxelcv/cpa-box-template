@@ -49,6 +49,12 @@ chk "CPA watchdog heartbeat < 120s" test "$(file_age "$WD_HEARTBEAT")" -lt 120
 chk "boot-services.sh present" test -x "$BOOT_SERVICES"
 chk "boot hook in ~/.profile" grep -qF "# >>> cpa-box boot hook >>>" "$HOME/.profile"
 chk "boot hook in ~/.bashrc" grep -qF "# >>> cpa-box boot hook >>>" "$HOME/.bashrc"
+if [ "${BOX_MAINT:-1}" != 0 ]; then
+  lock_held "$LOG_DIR/.box-maint.lock" && ok "box-maint running (heartbeat, swap log, daily janitor)" || warn "box-maint not running (boot-services.sh starts it)"
+  [ -s "$HOME/.box-heartbeat" ] && [ $(( $(date +%s) - $(cat "$HOME/.box-heartbeat") )) -lt 180 ] && ok "box heartbeat fresh" || warn "~/.box-heartbeat missing or stale"
+  r=$(python3 "${PERSIST_ROOT:-$HOME}/cpa-box-bin/box-janitor.py" redirect --dry-run 2>/dev/null)
+  case "$r" in *"already point"*) ok "tool caches redirected to /var/tmp/box-cache";; *) warn "tool cache redirect pending: $r";; esac
+fi
 
 if [ -z "${SKIP[tunnel]:-}" ]; then echo "== Cloudflare tunnel"
   chk "cloudflared config ($CF_CONFIG)" test -s "$CF_CONFIG"

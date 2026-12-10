@@ -58,6 +58,13 @@ if [ -x "$TS_DIR/ensure-up.sh" ] && [ ! -f "$TS_DIR/.watchdog-stopped" ] && free
   log "uptime $(cut -d. -f1 /proc/uptime)s: starting Tailscale (ensure-up + watchdog)"
   "${CLEAN_ENV[@]}" setsid -f /bin/bash "$TS_DIR/ensure-up.sh" >/dev/null 2>&1 </dev/null 9>&-
 fi
+# >>> box-maint >>> (2026-12-11) heartbeat + swap log + cache redirect + daily janitor: ~/cpa-box-bin/box-maint.sh
+BM="${PERSIST_ROOT:-$HOME}/cpa-box-bin/box-maint.sh"; BML="${CPA_DIR:-$HOME/cli-proxy-api}/logs/.box-maint.lock"
+if [ -x "$BM" ] && [ "${BOX_MAINT:-1}" != 0 ] && mkdir -p "${BML%/*}" && flock -n "$BML" true 2>/dev/null; then
+  env -i HOME="$HOME" USER="$(id -un)" LOGNAME="$(id -un)" SHELL=/bin/bash LANG=C.UTF-8 \
+    PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin setsid -f /bin/bash "$BM" >/dev/null 2>&1 </dev/null 9>&-
+fi
+# <<< box-maint <<<
 # Bot-screen clipboard fix (added 2026-12-06): the platform's ~5s RFB health probe keeps x11vnc from ever creating its
 # clipboard window on secondary bot desktops; an x11vnc wrapper in ~/bin + ~/.local/bin sets X11VNC_AVOID_WINDOWS=never.
 # Re-ensured on every wake, then a --watch loop (single instance) restarts any x11vnc that lacks it within ~15s. Opt-out: BOX_X11VNC_CLIPBOARD_FIX=0 in box.env.
