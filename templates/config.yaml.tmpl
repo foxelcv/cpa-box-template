@@ -22,8 +22,8 @@ auth-dir: "@AUTH_DIR@"
 api-keys:
   - "@API_KEY@"
 
-# Plugins (installed by box/cpa/install-plugins.sh). All four (cpa-key-billing, claude-keep-rolling,
-# claude-cache-keepalive, usage-dashboard-zduu 用量统计) are built from the foxelcv forks' source. No store source is
+# Plugins (installed by box/cpa/install-plugins.sh). All three (cpa-key-billing, claude-keep-rolling,
+# claude-cache-keepalive) are built from the foxelcv forks' source. Usage stats are now native in CPA. No store source is
 # configured on purpose, so the plugin store can't offer upstream "updates" that would replace them.
 # Lamplighter is deliberately not installed.
 plugins:
@@ -50,10 +50,6 @@ plugins:
     claude-cache-keepalive:
       enabled: true
       interval_minutes: 40
-    usage-dashboard-zduu:
-      enabled: true
-      storage_enabled: true
-      models_dev_prices_enabled: true
 
 routing:
   session-affinity: true
@@ -61,5 +57,9 @@ routing:
 
 debug: false
 logging-to-file: false
-usage-statistics-enabled: false
+observability:
+  usage:
+    usage-statistics-enabled: true
+    statistics-store-path: "@CPA_DIR@/usage-core/usage-statistics.db"
+    request-records-store-path: "@CPA_DIR@/usage-core/usage-records.db"
 request-retry: 3

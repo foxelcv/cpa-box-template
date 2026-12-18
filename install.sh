@@ -37,7 +37,7 @@ if [ ! -s "$C" ] || [ $RESET = 1 ]; then
   [ -s "$C" ] && cp -p "$C" "$C.bak-$(date +%Y%m%d-%H%M%S)"
   K="sk-cpa-$(openssl rand -hex 24)"; M="$(openssl rand -hex 24)"
   t="$(cat "$R/templates/config.yaml.tmpl")"
-  t="${t//@PORT@/${CPA_PORT:-8317}}"; t="${t//@AUTH_DIR@/$CPA_DIR/auths}"; t="${t//@ALLOW_REMOTE@/${ALLOW_REMOTE:-false}}"
+  t="${t//@PORT@/${CPA_PORT:-8317}}"; t="${t//@AUTH_DIR@/$CPA_DIR/auths}"; t="${t//@CPA_DIR@/$CPA_DIR}"; t="${t//@ALLOW_REMOTE@/${ALLOW_REMOTE:-false}}"
   t="${t//@API_KEY@/$K}"; t="${t//@MGMT_SECRET@/$M}"
   ( umask 077; printf '%s\n' "$t" > "$C"; printf '%s' "$K" > "$CPA_DIR/secrets/client-api-key"; printf '%s' "$M" > "$CPA_DIR/secrets/management-secret" )
   unset K M t; echo "wrote $C (client key: $CPA_DIR/secrets/client-api-key, management secret: $CPA_DIR/secrets/management-secret)"

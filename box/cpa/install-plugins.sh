@@ -1,11 +1,10 @@
 #!/usr/bin/env bash
-# Install the four CPA plugins (idempotent). Needs CPA running with plugins.enabled=true (templates/config.yaml.tmpl).
-#  All four are built from source from the foxelcv forks (branch dev by default; C-shared .so, needs Go + gcc) and
+# Install the three CPA plugins (idempotent). Needs CPA running with plugins.enabled=true (templates/config.yaml.tmpl).
+#  All three are built from source from the foxelcv forks (branch dev by default; C-shared .so, needs Go + gcc) and
 #  copied to plugins/<os>/<arch>/<id>.so:
 #      cpa-key-billing         PLUGIN_KEY_BILLING_REPO / _REF
 #      claude-keep-rolling     PLUGIN_KEEP_ROLLING_REPO / _REF
 #      claude-cache-keepalive  PLUGIN_CACHE_KEEPALIVE_REPO / _REF
-#      usage-dashboard-zduu    PLUGIN_USAGE_DASHBOARD_REPO / _REF  (fork of zduu/cpa-usage-plugin; Go module in go/)
 #    These are custom builds: never install/update them from the plugin store (that would replace them).
 #  - optional store installs: CPA_STORE_PLUGINS="id@version ..." via the management API (empty by default).
 #   install-plugins.sh [--force]    --force rebuilds/reinstalls plugins that are already present
@@ -17,7 +16,6 @@ SRC_PLUGINS=(
   "cpa-key-billing|${PLUGIN_KEY_BILLING_REPO:-https://github.com/foxelcv/cpa-plugin-key-billing.git}|${PLUGIN_KEY_BILLING_REF:-dev}|./cmd/cpa-key-billing|cshared|"
   "claude-keep-rolling|${PLUGIN_KEEP_ROLLING_REPO:-https://github.com/foxelcv/claude-keep-rolling.git}|${PLUGIN_KEEP_ROLLING_REF:-dev}|.||-X main.pluginVersion=@VER@"
   "claude-cache-keepalive|${PLUGIN_CACHE_KEEPALIVE_REPO:-https://github.com/foxelcv/cpa_claude_cache_keep.git}|${PLUGIN_CACHE_KEEPALIVE_REF:-dev}|.||"
-  "usage-dashboard-zduu|${PLUGIN_USAGE_DASHBOARD_REPO:-https://github.com/foxelcv/cpa-usage-plugin.git}|${PLUGIN_USAGE_DASHBOARD_REF:-dev}|.|||go"
 )
 # spec: id|repo|ref|package|tags|extra ldflags (@VER@ = git describe)|module dir inside the repo (default: repo root)
 SRC_ROOT=${PLUGIN_SRC_DIR:-$PERSIST_ROOT/build/plugins}

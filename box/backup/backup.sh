@@ -50,7 +50,7 @@ PY
 mkdir -p "$stage/plugins" "$stage/auths"
 KB=plugins/cpa-key-billing-state-v1.db
 [ -f "$CPA_DIR/$KB" ] && snap "$CPA_DIR/$KB" "$stage/$KB"
-tar -C "$CPA_DIR" -cf - auths | tar -C "$stage" -xf -
+tar -C "$CPA_DIR" --exclude "auths/usage-records.db" --exclude "auths/guard-audit.db" --exclude "auths/*.pre-import-*.db" -cf - auths | tar -C "$stage" -xf -
 cp -a "$CPA_DIR"/plugins/*.json "$stage/plugins/" 2>/dev/null || true   # plugin state files, e.g. claude-keep-rolling-state.json
 [ -d "$CPA_DIR/usage-statistics" ] && tar -C "$CPA_DIR" --exclude '.writer.lock' -cf - usage-statistics | tar -C "$stage" -xf -
 # core usage statistics (CPA >= ADR-001); usage-core/usage-records.db (per-request records) is left out on purpose: large and rebuildable
