@@ -28,7 +28,7 @@ if [ -f secrets/management-secret ] && [ "$code" = 401 -o "$code" = 200 ]; then
 Prints keys masked to their last 4 chars and accounts by email. Never prints secrets.
 missing = bound in plugin but auth file lacks the key's host group (not routable)
 extra   = auth file carries the key's group but plugin does not bind it (routable by host, filtered by plugin)"""
-import hashlib, json, os, glob, sys, urllib.request
+import hashlib, json, os, glob, sys, urllib.error, urllib.request
 D = os.path.expanduser("~/cli-proxy-api")
 SEC = open(f"{D}/secrets/management-secret").read().strip()
 BASE = "http://127.0.0.1:8317"
@@ -36,6 +36,12 @@ def call(method, path, body=None):
     req = urllib.request.Request(BASE + path, method=method, data=None if body is None else json.dumps(body).encode(),
                                  headers={"Authorization": "Bearer " + SEC, "Content-Type": "application/json"})
     with urllib.request.urlopen(req, timeout=20) as r: return json.load(r)
+def access(field, unset):
+    """config access.<field>. CPA answers 404 not_found for a field that is not set; any other error is fatal."""
+    try: return call("GET", "/v8/management/config/access/" + field) or unset
+    except urllib.error.HTTPError as e:
+        if e.code == 404 and b'"not_found"' in e.read(): return unset
+        raise
 def scope(k): return hashlib.sha256(("cli-proxy-api:caller-scope:v1\x00" + k.strip()).encode()).hexdigest()
 def fp(name): return "sha256:" + hashlib.sha256(("cpa-key-billing:credential:v1\x00" + name).encode()).hexdigest()
 def mask(k): return "***" + k.strip()[-4:]
@@ -52,8 +58,8 @@ for p in glob.glob(f"{D}/auths/*.json"):
     except Exception: continue
     name = os.path.basename(p)
     files[fp(name)] = {"name": name, "email": meta.get("email") or name, "groups": groups_of(meta), "disabled": bool(meta.get("disabled"))}
-keys = call("GET", "/v0/management/api-keys").get("api-keys", [])
-kg = call("GET", "/v0/management/api-key-credential-groups").get("api-key-credential-groups", {})
+keys = access("api-keys", [])
+kg = access("api-key-credential-groups", {})
 views = {v["scope"]: v for v in (call("GET", "/v0/management/plugins/cpa-key-billing/keys").get("keys") or []) if v.get("scope")}
 bad = 0; notes = 0
 quiet = "--summary" in sys.argv
