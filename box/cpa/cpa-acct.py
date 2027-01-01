@@ -25,7 +25,8 @@ BASE = os.environ.get("CPA_BASE", "http://127.0.0.1:8317")
 MGMT_KEY_FILE = os.path.join(CPA_DIR, "secrets", "management-secret")
 KEYS_DIR = os.path.join(CPA_DIR, "secrets", "keys")
 BACKUP_ROOT = os.path.join(HOME, "backup", "auth-edits")
-PLUGIN = "/v0/management/plugins/cpa-key-billing"
+PLUGIN = "/v0/management/plugins/cpa-key-billing"   # plugin routes stay under /v0
+CONFIG = "/v8/management/config"
 CN = dt.timezone(dt.timedelta(hours=8))
 DATE_RX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 
@@ -39,21 +40,43 @@ class API:
     def __init__(self):
         try: self.key = open(MGMT_KEY_FILE).read().strip()
         except OSError: die(f"management secret not found: {MGMT_KEY_FILE}")
-    def call(self, method, path, body=None, auth=None, ok=(200, 201)):
+        self.etag = None                          # ETag of the last response
+    def call(self, method, path, body=None, auth=None, ok=(200, 201), if_match=None):
         data = json.dumps(body, ensure_ascii=False).encode() if body is not None else None
         r = urllib.request.Request(BASE + path, data=data, method=method, headers={
-            "Authorization": "Bearer " + (auth or self.key), "Content-Type": "application/json"})
+            "Authorization": "Bearer " + (auth or self.key), "Content-Type": "application/json",
+            **({"If-Match": if_match} if if_match else {})})
         try:
             with urllib.request.urlopen(r, timeout=60) as resp:
-                raw = resp.read(); code = resp.status
+                raw = resp.read(); code = resp.status; self.etag = resp.headers.get("ETag")
         except urllib.error.HTTPError as e:
-            raw = e.read(); code = e.code
+            raw = e.read(); code = e.code; self.etag = None
         except urllib.error.URLError as e:
             die(f"{method} {path}: {e.reason}")
         try: out = json.loads(raw or b"{}")
         except ValueError: out = raw.decode(errors="replace")[:300]
         if ok and code not in ok: die(f"{method} {path} -> HTTP {code}: {out}")
         return code, out
+    def access(self):
+        """The config access section and the ETag of the configuration it was read from."""
+        cfg = self.call("GET", CONFIG)[1]
+        return cfg.get("access") or {}, self.etag
+    def bind_key(self, key, group):
+        """Add the key and its credential group in one write, so a new key is never configured without its group.
+        Returns (key list, key added, group changed)."""
+        for _ in range(3):
+            acc, etag = self.access()
+            if not etag: die("CPA sent no ETag for its configuration")
+            keys = acc.get("api-keys") or []
+            body = {}
+            if key not in keys: body["api-keys"] = keys + [key]
+            if (acc.get("api-key-credential-groups") or {}).get(key) != [group]:
+                body["api-key-credential-groups"] = {key: [group]}      # PATCH merges: other keys keep their groups
+            if body:
+                code, out = self.call("PATCH", CONFIG + "/access", body, ok=(200, 412), if_match=etag)
+                if code == 412: continue          # the configuration changed meanwhile: read it again
+            return body.get("api-keys", keys), "api-keys" in body, "api-key-credential-groups" in body
+        die("CPA configuration keeps changing; run the command again")
 
 # ---------- spec ----------
 
@@ -122,8 +145,9 @@ class State:
     def __init__(self, api):
         self.api = api
         self.files = api.call("GET", "/v8/management/credentials")[1].get("files", [])
-        self.keys = api.call("GET", "/v0/management/api-keys")[1].get("api-keys", []) or []
-        self.cgroups = api.call("GET", "/v0/management/api-key-credential-groups")[1].get("api-key-credential-groups") or {}
+        access, _ = api.access()
+        self.keys = access.get("api-keys") or []
+        self.cgroups = access.get("api-key-credential-groups") or {}
         self.ui_groups = api.call("GET", "/v8/management/account-groups")[1].get("groups", [])
         self.kb_keys = {k["scope"]: k for k in api.call("GET", PLUGIN + "/keys")[1].get("keys", [])}
         self.plans = api.call("GET", PLUGIN + "/plans")[1].get("plans", [])
@@ -202,12 +226,9 @@ def apply_entry(api, st, p, do_test):
         with os.fdopen(fd, "w") as fh: fh.write(key + "\n")
         print(f"   created key {preview(key)} -> {p['key_path']}")
     # CPA: key list + credential group
-    if key not in st.keys:
-        api.call("PATCH", "/v0/management/api-keys", {"old": key, "new": key}); st.keys.append(key)
-        print("   CPA: key added to access.api-keys")
-    if st.cgroups.get(key) != [p["cg"]]:
-        api.call("PATCH", "/v0/management/api-key-credential-groups", {"key": key, "groups": [p["cg"]]})
-        print(f"   CPA: key -> credential group {p['cg']}")
+    st.keys, added, regrouped = api.bind_key(key, p["cg"])
+    if added: print("   CPA: key added to access.api-keys")
+    if regrouped: print(f"   CPA: key -> credential group {p['cg']}")
     # auth files
     for f in p["accounts"]:
         body = {"name": f["name"], "credential_group": p["cg"],
